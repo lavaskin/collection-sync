@@ -1,4 +1,8 @@
-# Collection Sync
+<p align="center">
+  <img src="images/icon.png" alt="Collection Sync" width="128" height="128" />
+</p>
+
+<h1 align="center">Collection Sync</h1>
 
 A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV that does two things for [Penumbra](https://github.com/Ottermandias/Penumbra) and [Glamourer](https://github.com/Ottermandias/Glamourer) users:
 
@@ -64,3 +68,7 @@ dotnet build -c Release
 ```
 
 The build needs Dalamud's assemblies (found automatically from XIVLauncher / XIVLauncher.Core, or via `DALAMUD_HOME`). See [docs/releasing.md](docs/releasing.md) for how releases work.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
