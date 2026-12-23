@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DALAMUD_HOME: ${{ github.workspace }}/.dalamud
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+
+      - name: Read the version
+        id: version
+        run: echo "version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' CollectionSync/CollectionSync.csproj)" >> "$GITHUB_OUTPUT"
+
+      - name: Release plan
+        id: release
+        uses: lavaskin/workflows/release-plan@main
+        with:
+          version: ${{ steps.version.outputs.version }}
+          version-file: <Version> in CollectionSync.csproj
+
+      - name: What to do
+        id: plan
+        env:
+          RELEASE: ${{ steps.release.outputs.release }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if [[ $RELEASE == true ]]; then
+            action=release
+          elif jq -e --arg path "/releases/download/$TAG/" 'any(.[]; .DownloadLinkInstall | contains($path))' repo.json >/dev/null; then
+            action=none
+          else
+            action=repo-json
+            echo "::notice::$TAG is released, but repo.json doesn't point at it: updating repo.json"
+          fi
+          {
+            echo "action=$action"
+            echo "tag=$TAG"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.plan.outputs.action == 'release'
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download Dalamud
+        if: steps.plan.outputs.action == 'release'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dalamud.zip" https://goatcorp.github.io/dalamud-distrib/latest.zip
+          unzip -q "$RUNNER_TEMP/dalamud.zip" -d "$DALAMUD_HOME"
+
+      - name: Restore
+        if: steps.plan.outputs.action == 'release'
+        run: dotnet restore --locked-mode
+
+      - name: Build
+        if: steps.plan.outputs.action == 'release'
+        run: dotnet build --no-restore -c Release
+
+      - name: Make the GitHub release
+        if: steps.plan.outputs.action == 'release'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          NOTES: ${{ steps.release.outputs.notes }}
+        run: |
+          out=CollectionSync/bin/Release/CollectionSync
+          cp "$out/latest.zip" "$RUNNER_TEMP/CollectionSync.zip"
+          cp "$out/CollectionSync.json" "$RUNNER_TEMP/manifest.json"
+          gh release create "$TAG" "$RUNNER_TEMP/CollectionSync.zip" \
+            --target "$GITHUB_SHA" --title "$TAG" --notes-file "$NOTES"
+
+      - name: Read the release
+        if: steps.plan.outputs.action == 'repo-json'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          NOTES: ${{ steps.release.outputs.notes }}
+        run: |
+          if ! gh release download "$TAG" -p CollectionSync.zip -D "$RUNNER_TEMP"; then
+            echo "::error::$TAG is tagged, but has no release with CollectionSync.zip: delete the tag (git push origin :$TAG) and push to main again to release it"
+            exit 1
+          fi
+          unzip -p "$RUNNER_TEMP/CollectionSync.zip" CollectionSync.json > "$RUNNER_TEMP/manifest.json"
+          gh release view "$TAG" --json body --jq .body > "$NOTES"
+
+      - name: Update repo.json on main
+        if: steps.plan.outputs.action != 'none'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          NOTES: ${{ steps.release.outputs.notes }}
+        run: |
+          .github/scripts/repo-json.sh "$RUNNER_TEMP/manifest.json" "$TAG" "$NOTES" "$GITHUB_REPOSITORY" \
+            > "$RUNNER_TEMP/repo.json"
+          git fetch --quiet origin main
+          git checkout -B main origin/main
+          cp "$RUNNER_TEMP/repo.json" repo.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add repo.json
+          git commit -m "repo.json: $TAG"
+          git push origin main
