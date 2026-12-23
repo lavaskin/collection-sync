@@ -7,7 +7,7 @@
 A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV that does two things for [Penumbra](https://github.com/Ottermandias/Penumbra) and [Glamourer](https://github.com/Ottermandias/Glamourer) users:
 
 - **Auto-Switcher:** automatically switches your Penumbra **Your Character** collection when your active Glamourer design, race/subrace, or gender changes.
-- **Collection Sync:** keeps variant Penumbra collections in sync live — mirroring enabled mods, priorities, and options while automatically remapping option groups for different sizes, body types, or races.
+- **Collection Sync:** keeps variant Penumbra collections in sync live, mirroring enabled mods, priorities, and options while automatically remapping option groups for different sizes, body types, or races.
 
 ## Requirements
 
@@ -20,6 +20,10 @@ A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV th
 2. Under **Custom Plugin Repositories**, add:
    ```
    https://raw.githubusercontent.com/lavaskin/collection-sync/main/repo.json
+   ```
+   If you want all of my Dalamud plugins in one repository instead of just Collection Sync, add this address instead (avoid adding both, or the plugin will show up twice):
+   ```
+   https://raw.githubusercontent.com/lavaskin/dalamud-plugins/main/repo.json
    ```
 3. Click **+** and **Save and Close**.
 4. Open `/xlplugins`, search for **Collection Sync**, and install it.
@@ -38,11 +42,11 @@ A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV th
 
 1. **Use Penumbra inheritance (recommended):** in Penumbra (**Collections → Inheritance**), make your Target collection inherit from your Source collection. Mods that don't need remapping stay cleanly **Inherited**, and only mods with remapped options get overrides in Target.
 2. **Add a Sync Pair:** open `/csync` → **Collection Sync**, pick your Source and Target collections, and choose a built-in preset:
-   - **Mirror Only** — keeps Enabled, Priority, and Options identical without remapping.
-   - **Chest Sizes** — e.g. `Large -> Medium`, `Large -> Small`, `Medium -> Large` (automatically skips legs/bottoms/shoes/accessories).
-   - **Body Types** — e.g. `Bibo+ -> YAB`, `Bibo+ -> Rue+`, `Bibo+ -> TBSE`.
-   - **Races / Subraces** — e.g. `Miqo'te -> Au Ra`, `Raen -> Xaela`.
-   - **Custom Rules** — click **Customize** on any preset (or pick **Custom Rules...**) to edit token aliases, add group include/exclude filters, or stack multiple rules on the same pair (such as `Miqo'te -> Au Ra` + `Large -> Medium`).
+   - **Mirror Only:** keeps Enabled, Priority, and Options identical without remapping.
+   - **Chest Sizes:** e.g. `Large -> Medium`, `Large -> Small`, `Medium -> Large` (automatically skips legs/bottoms/shoes/accessories).
+   - **Body Types:** e.g. `Bibo+ -> YAB`, `Bibo+ -> Rue+`, `Bibo+ -> TBSE`.
+   - **Races / Subraces:** e.g. `Miqo'te -> Au Ra`, `Raen -> Xaela`.
+   - **Custom Rules:** click **Customize** on any preset (or pick **Custom Rules...**) to edit token aliases, add group include/exclude filters, or stack multiple rules on the same pair (such as `Miqo'te -> Au Ra` + `Large -> Medium`).
 3. **Preview first:** click **Dry Run Preview** to review every change and any unmatched-option warnings before applying. You can click **Ignore** right next to any mod in the preview to exclude it from that pair, or manage ignored mods and sync scope (**Sync Enabled / Priority / Options**) under **Scope & Ignored Mods**.
 4. **Keep it live:** leave **Auto-Sync Live** on so changes you make in Source automatically propagate to Target (including multi-step chains like `A -> B -> C`). Manual non-source choices you make in Target are preserved unless you check **Overwrite Manual Choices**.
 
@@ -52,9 +56,9 @@ A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV th
 
 Rules are checked in order whenever your Glamourer state changes, you log in, or you change zones:
 
-1. **Design Rules** (top to bottom) — assign a specific Glamourer design to a Penumbra collection.
-2. **Race / Subrace Rules** (top to bottom) — fallback by whole race or specific clan, with an optional gender filter.
-3. **Fallback Collection** — optional collection to use when no rule matches (leave as `(Keep Current)` to do nothing).
+1. **Design Rules** (top to bottom): assign a specific Glamourer design to a Penumbra collection.
+2. **Race / Subrace Rules** (top to bottom): fallback by whole race or specific clan, with an optional gender filter.
+3. **Fallback Collection:** optional collection to use when no rule matches (leave as `(Keep Current)` to do nothing).
 
 Recommended settings:
 - Keep **Ignore Hair/Makeup in Design Match** checked so changing hairstyle, hair color, face paint, or lipstick doesn't break a design rule match.
@@ -71,4 +75,4 @@ The build needs Dalamud's assemblies (found automatically from XIVLauncher / XIV
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

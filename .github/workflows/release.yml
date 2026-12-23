@@ -118,3 +118,15 @@ jobs:
           git add repo.json
           git commit -m "repo.json: $TAG"
           git push origin main
+
+      - name: Refresh dalamud-plugins repo.json
+        if: steps.plan.outputs.action != 'none'
+        env:
+          DISPATCH_TOKEN: ${{ secrets.DALAMUD_REPO_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z ${DISPATCH_TOKEN:-} ]]; then
+            echo "::notice::DALAMUD_REPO_DISPATCH_TOKEN not set; skipping dalamud-plugins refresh"
+            exit 0
+          fi
+          GH_TOKEN="$DISPATCH_TOKEN" gh api repos/lavaskin/dalamud-plugins/dispatches \
+            -f event_type=plugin-released
