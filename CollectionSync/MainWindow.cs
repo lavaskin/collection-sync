@@ -49,15 +49,15 @@ public sealed class MainWindow : Window
 
         if (ImGui.BeginTabBar("##MainTabs"))
         {
-            if (ImGui.BeginTabItem("Auto-Switcher (Designs & Races)"))
-            {
-                _autoSwitcherTab.Draw();
-                ImGui.EndTabItem();
-            }
-
             if (ImGui.BeginTabItem("Collection Sync"))
             {
                 _collectionSyncTab.Draw();
+                ImGui.EndTabItem();
+            }
+
+            if (ImGui.BeginTabItem("Auto-Switcher"))
+            {
+                _autoSwitcherTab.Draw();
                 ImGui.EndTabItem();
             }
 

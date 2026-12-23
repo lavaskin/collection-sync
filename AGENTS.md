@@ -10,7 +10,7 @@ A Dalamud plugin (FINAL FANTASY XIV) for Penumbra and Glamourer users that keeps
 | `CollectionSync.Core` | Everything that doesn't need the game (`net10.0`). **No Dalamud, Lumina, or FFXIVClientStructs references**, so it can be unit tested. Logic goes here whenever it can (`RemapRule`, `CompiledRemapRule`, `OptionRemapper`, `SyncGraph`, `SyncPlanner`). |
 | `CollectionSync.Core.Tests` | xUnit tests for `Core`. |
 
-- **Windows** use Dalamud's `Window` and `WindowSystem` (`MainWindow` with tabs under `Ui/`).
+- **Windows** use Dalamud's `Window` and `WindowSystem` (`MainWindow` with tabs under `Ui/`). Read [docs/design.md](docs/design.md) before any UI change.
 - **Commands:** `/csync` (alias `/collectionsync`) opens the window, `/csync sync` runs all enabled sync pairs, and `/csync check` (alias `eval`) re-evaluates Auto-Switcher rules.
 
 ## Commands

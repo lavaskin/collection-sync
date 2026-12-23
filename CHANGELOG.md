@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Replaced plain-text button symbols with icons and hover tooltips across the window.
+- Collection Sync is now the first tab when opening the window, and the Auto-Switcher tab has a shorter label.
+- Grouped each sync pair into a framed card with clearer sections for collections, remap rules, and actions.
+- Made buttons consistent in height across the window and aligned the Auto-Switcher options neatly in two columns.
 
 ### Fixed
 
