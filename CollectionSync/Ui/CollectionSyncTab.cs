@@ -1,6 +1,10 @@
 using System.Numerics;
 using CollectionSync.Core;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 
 namespace CollectionSync.Ui;
 
@@ -35,7 +39,7 @@ internal sealed class CollectionSyncTab
         ImGui.Spacing();
 
         var dirty = false;
-        if (ImGui.Button("+ Add Sync Pair"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Plus, "Add Sync Pair"))
         {
             _config.SyncPairs.Add(new SyncPairConfig());
             dirty = true;
@@ -46,19 +50,15 @@ internal sealed class CollectionSyncTab
         int? removeIdx = null;
         for (var i = 0; i < _config.SyncPairs.Count; i++)
         {
+            if (i > 0)
+                ImGui.Spacing();
+
             var pair = _config.SyncPairs[i];
             ImGui.PushID($"pair_{i}");
-            ImGui.Separator();
-            ImGui.Spacing();
 
-            dirty |= DrawPairRow(pair, out var removeRequested);
+            dirty |= DrawPairCard(pair, out var removeRequested);
             if (removeRequested)
                 removeIdx = i;
-
-            if (pair.Preset == RemapPreset.Custom)
-                dirty |= DrawCustomRulesEditor(pair);
-
-            dirty |= DrawPairScopeAndIgnores(pair);
 
             ImGui.PopID();
         }
@@ -77,7 +77,38 @@ internal sealed class CollectionSyncTab
             _saveConfig();
     }
 
-    private bool DrawPairRow(SyncPairConfig pair, out bool removeRequested)
+    private bool DrawPairCard(SyncPairConfig pair, out bool removeRequested)
+    {
+        var dirty = false;
+        removeRequested = false;
+
+        var scale = ImGuiHelpers.GlobalScale > 0f ? ImGuiHelpers.GlobalScale : 1f;
+        const ImGuiTableFlags cardFlags =
+            ImGuiTableFlags.BordersOuter
+            | ImGuiTableFlags.BordersInnerH
+            | ImGuiTableFlags.PadOuterX;
+
+        using var cellPadding = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, new Vector2(8f * scale, 6f * scale));
+        if (!ImGui.BeginTable("##pairCard", 1, cardFlags))
+            return false;
+
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        dirty |= DrawPairCollectionsBand(pair, scale, out removeRequested);
+
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        dirty |= DrawPairRuleBand(pair, scale);
+
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        dirty |= DrawPairOptionsAndActionsBand(pair);
+
+        ImGui.EndTable();
+        return dirty;
+    }
+
+    private bool DrawPairCollectionsBand(SyncPairConfig pair, float scale, out bool removeRequested)
     {
         var dirty = false;
         removeRequested = false;
@@ -88,9 +119,19 @@ internal sealed class CollectionSyncTab
             pair.Enabled = en;
             dirty = true;
         }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Enable or disable this sync pair");
+
+        var itemSpacing = ImGui.GetStyle().ItemSpacing.X;
+        var arrowWidth = UiIcons.InlineIconWidth(FontAwesomeIcon.ArrowRight);
+        var trashWidth = UiIcons.IconButtonWidth(FontAwesomeIcon.Trash);
 
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(170);
+        var availAfterCheck = ImGui.GetContentRegionAvail().X;
+        var totalFixed = arrowWidth + trashWidth + (itemSpacing * 3f);
+        var comboWidth = MathF.Max(110f * scale, MathF.Floor((availAfterCheck - totalFixed) * 0.5f));
+
+        ImGui.SetNextItemWidth(comboWidth);
         var srcId = pair.SourceCollectionId;
         var srcName = pair.SourceCollectionName;
         if (_lists.DrawCollectionCombo("##src", ref srcId, ref srcName, allowNone: false, placeholder: "Source collection..."))
@@ -101,10 +142,10 @@ internal sealed class CollectionSyncTab
         }
 
         ImGui.SameLine();
-        ImGui.TextUnformatted("->");
+        UiIcons.InlineIcon(FontAwesomeIcon.ArrowRight);
         ImGui.SameLine();
 
-        ImGui.SetNextItemWidth(170);
+        ImGui.SetNextItemWidth(comboWidth);
         var tgtId = pair.TargetCollectionId;
         var tgtName = pair.TargetCollectionName;
         if (_lists.DrawCollectionCombo("##tgt", ref tgtId, ref tgtName, allowNone: false, placeholder: "Target collection..."))
@@ -115,7 +156,24 @@ internal sealed class CollectionSyncTab
         }
 
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(185);
+        var remaining = ImGui.GetContentRegionAvail().X;
+        if (remaining > trashWidth)
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + remaining - trashWidth);
+        if (UiIcons.TrashButton("##delPair", "Delete sync pair"))
+            removeRequested = true;
+
+        return dirty;
+    }
+
+    private bool DrawPairRuleBand(SyncPairConfig pair, float scale)
+    {
+        var dirty = false;
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Rule");
+        ImGui.SameLine();
+
+        ImGui.SetNextItemWidth(200f * scale);
         if (ImGui.BeginCombo("##preset", RemapPresets.DisplayName(pair.Preset)))
         {
             foreach (var choice in RemapPresets.AllChoices)
@@ -137,7 +195,7 @@ internal sealed class CollectionSyncTab
         if (pair.Preset is not RemapPreset.Custom and not RemapPreset.MirrorOnly)
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton("Customize"))
+            if (ImGui.Button("Customize"))
             {
                 pair.CustomRules = RemapPresets.CreateRules(pair.Preset);
                 pair.Preset = RemapPreset.Custom;
@@ -147,9 +205,15 @@ internal sealed class CollectionSyncTab
                 ImGui.SetTooltip("Copy this preset's rules into Custom Rules so you can edit aliases, add filters, or stack extra rules.");
         }
 
-        ImGui.SameLine();
-        if (ImGui.SmallButton("X"))
-            removeRequested = true;
+        if (pair.Preset == RemapPreset.Custom)
+            dirty |= DrawCustomRulesEditor(pair);
+
+        return dirty;
+    }
+
+    private bool DrawPairOptionsAndActionsBand(SyncPairConfig pair)
+    {
+        var dirty = false;
 
         var autoSync = pair.AutoSyncOnChange;
         if (ImGui.Checkbox("Auto-Sync Live", ref autoSync))
@@ -181,12 +245,14 @@ internal sealed class CollectionSyncTab
             && pair.SourceCollectionId != pair.TargetCollectionId;
 
         ImGui.BeginDisabled(!canRun);
-        if (ImGui.Button("Sync All Now"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, "Sync All Now"))
             _syncService.SyncPair(pair, dryRun: false);
         ImGui.SameLine();
         if (ImGui.Button("Dry Run Preview"))
             _syncService.SyncPair(pair, dryRun: true);
         ImGui.EndDisabled();
+
+        dirty |= DrawPairScopeAndIgnores(pair);
 
         return dirty;
     }
@@ -197,7 +263,7 @@ internal sealed class CollectionSyncTab
         if (!ImGui.TreeNode($"Custom Remap Rules ({pair.CustomRules.Count})###rules"))
             return false;
 
-        if (ImGui.SmallButton("+ Add Rule"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Plus, "Add Rule"))
         {
             pair.CustomRules.Add(new RemapRule { Name = $"Rule {pair.CustomRules.Count + 1}" });
             dirty = true;
@@ -244,7 +310,7 @@ internal sealed class CollectionSyncTab
             }
 
             ImGui.SameLine();
-            if (ImGui.SmallButton("Remove Rule"))
+            if (UiIcons.TrashButton("##delRule", "Remove rule"))
                 removeRuleIdx = r;
 
             if (ImGui.BeginTable("##ruleFields", 2, ImGuiTableFlags.SizingStretchSame))
@@ -385,9 +451,10 @@ internal sealed class CollectionSyncTab
         for (var m = 0; m < pair.IgnoredMods.Count; m++)
         {
             ImGui.PushID($"ign_{m}");
-            if (ImGui.SmallButton("X"))
+            if (UiIcons.IconButton("##delIgn", FontAwesomeIcon.Times, "Remove from ignored"))
                 removeModIdx = m;
             ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(pair.IgnoredMods[m]);
             ImGui.PopID();
         }

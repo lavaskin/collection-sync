@@ -13,7 +13,7 @@ internal sealed class ActivityLogTab
     public void Draw()
     {
         ImGui.Spacing();
-        if (ImGui.SmallButton("Clear Log"))
+        if (ImGui.Button("Clear Log"))
             _activity.Clear();
 
         ImGui.Spacing();

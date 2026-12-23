@@ -1,18 +1,24 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 
 namespace CollectionSync.Ui;
 
 internal static class UiPalette
 {
-    public static readonly Vector4 Green  = new(0.45f, 0.90f, 0.50f, 1.0f);
-    public static readonly Vector4 Yellow = new(0.95f, 0.80f, 0.35f, 1.0f);
-    public static readonly Vector4 Red    = new(0.95f, 0.40f, 0.40f, 1.0f);
-    public static readonly Vector4 Muted  = new(0.68f, 0.68f, 0.72f, 1.0f);
+    public static readonly Vector4 Green        = new(0.45f, 0.90f, 0.50f, 1.0f);
+    public static readonly Vector4 Yellow       = new(0.95f, 0.80f, 0.35f, 1.0f);
+    public static readonly Vector4 Red          = new(0.95f, 0.40f, 0.40f, 1.0f);
+    public static readonly Vector4 Muted        = new(0.68f, 0.68f, 0.72f, 1.0f);
+    public static readonly Vector4 DangerHover  = new(0.75f, 0.22f, 0.22f, 0.85f);
+    public static readonly Vector4 DangerActive = new(0.88f, 0.25f, 0.25f, 1.00f);
 }
 
 internal sealed class ExternalListsPanel
 {
+    private const float MaxPopupWidth  = 450f;
+    private const int   MaxVisibleRows = 10;
+
     private readonly PenumbraBridge            _penumbra;
     private readonly GlamourerBridge           _glamourer;
     private readonly CollectionSwitcherService _switcherService;
@@ -87,16 +93,13 @@ internal sealed class ExternalListsPanel
                 nextId = c.Id;
                 nextName = c.Name;
             },
-            drawLeading: allowNone
+            leadingLabel: allowNone ? "(Keep Current)" : null,
+            leadingSelected: currentId == Guid.Empty,
+            onSelectLeading: allowNone
                 ? () =>
                 {
-                    if (ImGui.Selectable("(Keep Current)", currentId == Guid.Empty))
-                    {
-                        nextId = Guid.Empty;
-                        nextName = string.Empty;
-                        return true;
-                    }
-                    return false;
+                    nextId = Guid.Empty;
+                    nextName = string.Empty;
                 }
                 : null);
 
@@ -154,7 +157,7 @@ internal sealed class ExternalListsPanel
 
         return DrawSearchableCombo(
             label,
-            "+ Add ignored mod...",
+            "Add ignored mod...",
             "##modFilter",
             "Filter mods...",
             ref _modSearch,
@@ -180,37 +183,89 @@ internal sealed class ExternalListsPanel
         Func<T, bool> isSelected,
         Func<T, string, bool> matchesFilter,
         Action<T> onSelect,
-        Func<bool>? drawLeading = null)
+        string? leadingLabel = null,
+        bool leadingSelected = false,
+        Action? onSelectLeading = null)
     {
-        if (!ImGui.BeginCombo(label, preview))
+        var comboWidth = ImGui.CalcItemWidth();
+        if (!ImGui.BeginCombo(label, preview, ImGuiComboFlags.HeightLargest))
             return false;
 
+        var style = ImGui.GetStyle();
+        var windowPaddingX = style.WindowPadding.X * 2f;
+        var minContentWidth = MathF.Max(1f, comboWidth - windowPaddingX);
+        var maxContentWidth = MathF.Max(minContentWidth, (MaxPopupWidth * ImGuiHelpers.GlobalScale) - windowPaddingX);
+
+        var maxTextWidth = leadingLabel is not null ? ImGui.CalcTextSize(leadingLabel).X : 0f;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var textWidth = ImGui.CalcTextSize(getDisplay(items[i])).X;
+            if (textWidth > maxTextWidth)
+                maxTextWidth = textWidth;
+        }
+
+        var totalRows = items.Count + (leadingLabel is not null ? 1 : 0);
+        var visibleRows = Math.Clamp(totalRows, 1, MaxVisibleRows);
+        var scrollbarWidth = totalRows > MaxVisibleRows ? style.ScrollbarSize : 0f;
+        var desiredContentWidth = maxTextWidth + (style.FramePadding.X * 2f) + scrollbarWidth;
+        var contentWidth = Math.Clamp(desiredContentWidth, minContentWidth, maxContentWidth);
+        var listHeight = visibleRows * ImGui.GetTextLineHeightWithSpacing();
+
         var changed = false;
-        ImGui.SetNextItemWidth(-1);
+        ImGui.SetNextItemWidth(contentWidth);
         ImGui.InputTextWithHint(filterId, filterHint, ref searchText, 128);
         ImGui.Separator();
 
-        if (drawLeading is not null && drawLeading())
-            changed = true;
-
-        foreach (var item in items)
+        if (ImGui.BeginChild("##comboItems", new Vector2(contentWidth, listHeight)))
         {
-            if (searchText.Length > 0 && !matchesFilter(item, searchText))
-                continue;
+            var availableItemWidth = ImGui.GetContentRegionAvail().X;
 
-            var selected = isSelected(item);
-            if (ImGui.Selectable($"{getDisplay(item)}###{getItemId(item)}", selected))
+            if (leadingLabel is not null && onSelectLeading is not null)
             {
-                onSelect(item);
-                changed = true;
-                searchText = string.Empty;
+                if (DrawComboSelectable(leadingLabel, leadingLabel, leadingSelected, availableItemWidth))
+                {
+                    onSelectLeading();
+                    changed = true;
+                    searchText = string.Empty;
+                }
             }
-            if (selected)
-                ImGui.SetItemDefaultFocus();
+
+            foreach (var item in items)
+            {
+                if (searchText.Length > 0 && !matchesFilter(item, searchText))
+                    continue;
+
+                var display = getDisplay(item);
+                var selected = isSelected(item);
+                if (DrawComboSelectable(display, $"{display}###{getItemId(item)}", selected, availableItemWidth))
+                {
+                    onSelect(item);
+                    changed = true;
+                    searchText = string.Empty;
+                }
+            }
         }
+        ImGui.EndChild();
+
+        if (changed)
+            ImGui.CloseCurrentPopup();
 
         ImGui.EndCombo();
         return changed;
+    }
+
+    private static bool DrawComboSelectable(string display, string selectableLabel, bool selected, float availableWidth)
+    {
+        var clicked = ImGui.Selectable(selectableLabel, selected);
+        if (selected)
+            ImGui.SetItemDefaultFocus();
+        if (ImGui.IsItemHovered() && ImGui.CalcTextSize(display).X > availableWidth)
+        {
+            ImGui.BeginTooltip();
+            ImGui.TextUnformatted(display);
+            ImGui.EndTooltip();
+        }
+        return clicked;
     }
 
     private static string DesignDisplay(GlamourerDesignEntry d)

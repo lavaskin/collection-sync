@@ -1,4 +1,6 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
 
 namespace CollectionSync.Ui;
 
@@ -29,46 +31,56 @@ internal sealed class AutoSwitcherTab
             ? $"{RaceMatchExtensions.ClanDisplayName(status.CurrentClan.Value)} ({(status.CurrentGender == 0 ? "Male" : "Female")})"
             : "Unknown";
 
+        ImGui.AlignTextToFramePadding();
         ImGui.TextColored(UiPalette.Muted, $"Detected: {raceText}   |   Matched: {status.MatchedRuleDescription}   |   Your Character: {status.ActiveCollectionName}");
         ImGui.SameLine();
-        if (ImGui.SmallButton("Evaluate Now"))
+        if (ImGui.Button("Evaluate Now"))
             _switcherService.EvaluateAndSwitch(forceLog: true);
 
         ImGui.Spacing();
 
         var dirty = false;
-        var enabled = _config.EnableAutoSwitcher;
-        if (ImGui.Checkbox("Enable Auto-Switcher", ref enabled))
+        if (ImGui.BeginTable("##AutoSwitcherOptions", 2, ImGuiTableFlags.SizingFixedFit))
         {
-            _config.EnableAutoSwitcher = enabled;
-            dirty = true;
-            if (enabled)
-                _switcherService.ScheduleEvaluation(50);
-        }
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            var enabled = _config.EnableAutoSwitcher;
+            if (ImGui.Checkbox("Enable Auto-Switcher", ref enabled))
+            {
+                _config.EnableAutoSwitcher = enabled;
+                dirty = true;
+                if (enabled)
+                    _switcherService.ScheduleEvaluation(50);
+            }
 
-        ImGui.SameLine();
-        var ignoreHair = _config.IgnoreHairAndMakeupInMatch;
-        if (ImGui.Checkbox("Ignore Hair/Makeup in Design Match", ref ignoreHair))
-        {
-            _config.IgnoreHairAndMakeupInMatch = ignoreHair;
-            dirty = true;
-        }
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Ignore Hairstyle, Hair Color, Highlights, Face Paint, and Lipstick when matching a Glamourer Design rule.\nRecommended so changing your hair does not break your design match.");
+            ImGui.TableNextColumn();
+            var ignoreHair = _config.IgnoreHairAndMakeupInMatch;
+            if (ImGui.Checkbox("Ignore Hair/Makeup in Design Match", ref ignoreHair))
+            {
+                _config.IgnoreHairAndMakeupInMatch = ignoreHair;
+                dirty = true;
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Ignore Hairstyle, Hair Color, Highlights, Face Paint, and Lipstick when matching a Glamourer Design rule.\nRecommended so changing your hair does not break your design match.");
 
-        var redraw = _config.RedrawOnCollectionSwitch;
-        if (ImGui.Checkbox("Redraw Self on Switch", ref redraw))
-        {
-            _config.RedrawOnCollectionSwitch = redraw;
-            dirty = true;
-        }
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            var redraw = _config.RedrawOnCollectionSwitch;
+            if (ImGui.Checkbox("Redraw Self on Switch", ref redraw))
+            {
+                _config.RedrawOnCollectionSwitch = redraw;
+                dirty = true;
+            }
 
-        ImGui.SameLine();
-        var switchUi = _config.AlsoSwitchSelectedUi;
-        if (ImGui.Checkbox("Also Switch Penumbra Selected (UI) Collection", ref switchUi))
-        {
-            _config.AlsoSwitchSelectedUi = switchUi;
-            dirty = true;
+            ImGui.TableNextColumn();
+            var switchUi = _config.AlsoSwitchSelectedUi;
+            if (ImGui.Checkbox("Also Switch Penumbra Selected (UI) Collection", ref switchUi))
+            {
+                _config.AlsoSwitchSelectedUi = switchUi;
+                dirty = true;
+            }
+
+            ImGui.EndTable();
         }
 
         ImGui.SetNextItemWidth(260);
@@ -85,9 +97,10 @@ internal sealed class AutoSwitcherTab
         ImGui.Separator();
         ImGui.Spacing();
 
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Design Rules (checked first, top to bottom)");
         ImGui.SameLine();
-        if (ImGui.SmallButton("+ Add Design Rule"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Plus, "Add Design Rule"))
         {
             _config.DesignRules.Add(new DesignCollectionRule());
             dirty = true;
@@ -99,9 +112,10 @@ internal sealed class AutoSwitcherTab
         ImGui.Separator();
         ImGui.Spacing();
 
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Race / Subrace Rules (fallback if no Design Rule matches)");
         ImGui.SameLine();
-        if (ImGui.SmallButton("+ Add Race Rule"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Plus, "Add Race Rule"))
         {
             _config.RaceRules.Add(new RaceCollectionRule());
             dirty = true;
@@ -125,11 +139,14 @@ internal sealed class AutoSwitcherTab
         if (!ImGui.BeginTable("##DesignRulesTable", 5, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
             return false;
 
+        var orderColWidth = OrderColumnWidth();
+        var delColWidth = UiIcons.IconButtonWidth(FontAwesomeIcon.Trash) + 4f;
+
         ImGui.TableSetupColumn("On",                  ImGuiTableColumnFlags.WidthFixed, 28);
-        ImGui.TableSetupColumn("Order",               ImGuiTableColumnFlags.WidthFixed, 54);
+        ImGui.TableSetupColumn("Order",               ImGuiTableColumnFlags.WidthFixed, orderColWidth);
         ImGui.TableSetupColumn("Glamourer Design",    ImGuiTableColumnFlags.WidthStretch, 1.3f);
         ImGui.TableSetupColumn("Penumbra Collection", ImGuiTableColumnFlags.WidthStretch, 1.0f);
-        ImGui.TableSetupColumn("##Del",               ImGuiTableColumnFlags.WidthFixed, 28);
+        ImGui.TableSetupColumn("##Del",               ImGuiTableColumnFlags.WidthFixed, delColWidth);
         ImGui.TableHeadersRow();
 
         int? removeIdx = null;
@@ -175,7 +192,7 @@ internal sealed class AutoSwitcherTab
             }
 
             ImGui.TableNextColumn();
-            if (ImGui.SmallButton("X"))
+            if (UiIcons.TrashButton("##del", "Delete rule"))
                 removeIdx = i;
 
             ImGui.PopID();
@@ -198,12 +215,15 @@ internal sealed class AutoSwitcherTab
         if (!ImGui.BeginTable("##RaceRulesTable", 6, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
             return false;
 
+        var orderColWidth = OrderColumnWidth();
+        var delColWidth = UiIcons.IconButtonWidth(FontAwesomeIcon.Trash) + 4f;
+
         ImGui.TableSetupColumn("On",                  ImGuiTableColumnFlags.WidthFixed, 28);
-        ImGui.TableSetupColumn("Order",               ImGuiTableColumnFlags.WidthFixed, 54);
+        ImGui.TableSetupColumn("Order",               ImGuiTableColumnFlags.WidthFixed, orderColWidth);
         ImGui.TableSetupColumn("Race / Subrace",      ImGuiTableColumnFlags.WidthStretch, 1.1f);
         ImGui.TableSetupColumn("Gender",              ImGuiTableColumnFlags.WidthFixed, 82);
         ImGui.TableSetupColumn("Penumbra Collection", ImGuiTableColumnFlags.WidthStretch, 1.0f);
-        ImGui.TableSetupColumn("##Del",               ImGuiTableColumnFlags.WidthFixed, 28);
+        ImGui.TableSetupColumn("##Del",               ImGuiTableColumnFlags.WidthFixed, delColWidth);
         ImGui.TableHeadersRow();
 
         int? removeIdx = null;
@@ -265,7 +285,7 @@ internal sealed class AutoSwitcherTab
             }
 
             ImGui.TableNextColumn();
-            if (ImGui.SmallButton("X"))
+            if (UiIcons.TrashButton("##del", "Delete rule"))
                 removeIdx = i;
 
             ImGui.PopID();
@@ -276,15 +296,21 @@ internal sealed class AutoSwitcherTab
         return dirty;
     }
 
+    private static float OrderColumnWidth()
+        => UiIcons.IconButtonWidth(FontAwesomeIcon.ArrowUp)
+            + UiIcons.IconButtonWidth(FontAwesomeIcon.ArrowDown)
+            + ImGui.GetStyle().ItemInnerSpacing.X
+            + 4f;
+
     private static void DrawOrderButtons(int index, int count, ref (int From, int To)? swap)
     {
         ImGui.BeginDisabled(index == 0);
-        if (ImGui.SmallButton("^"))
+        if (UiIcons.IconButton("##up", FontAwesomeIcon.ArrowUp, "Move up"))
             swap = (index, index - 1);
         ImGui.EndDisabled();
-        ImGui.SameLine();
+        ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.BeginDisabled(index == count - 1);
-        if (ImGui.SmallButton("v"))
+        if (UiIcons.IconButton("##down", FontAwesomeIcon.ArrowDown, "Move down"))
             swap = (index, index + 1);
         ImGui.EndDisabled();
     }
