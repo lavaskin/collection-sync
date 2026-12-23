@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Replaced plain-text button symbols with icons and hover tooltips across the window.
+- Various visual upgrades.
 
 ### Fixed
 

@@ -31,46 +31,56 @@ internal sealed class AutoSwitcherTab
             ? $"{RaceMatchExtensions.ClanDisplayName(status.CurrentClan.Value)} ({(status.CurrentGender == 0 ? "Male" : "Female")})"
             : "Unknown";
 
+        ImGui.AlignTextToFramePadding();
         ImGui.TextColored(UiPalette.Muted, $"Detected: {raceText}   |   Matched: {status.MatchedRuleDescription}   |   Your Character: {status.ActiveCollectionName}");
         ImGui.SameLine();
-        if (ImGui.SmallButton("Evaluate Now"))
+        if (ImGui.Button("Evaluate Now"))
             _switcherService.EvaluateAndSwitch(forceLog: true);
 
         ImGui.Spacing();
 
         var dirty = false;
-        var enabled = _config.EnableAutoSwitcher;
-        if (ImGui.Checkbox("Enable Auto-Switcher", ref enabled))
+        if (ImGui.BeginTable("##AutoSwitcherOptions", 2, ImGuiTableFlags.SizingFixedFit))
         {
-            _config.EnableAutoSwitcher = enabled;
-            dirty = true;
-            if (enabled)
-                _switcherService.ScheduleEvaluation(50);
-        }
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            var enabled = _config.EnableAutoSwitcher;
+            if (ImGui.Checkbox("Enable Auto-Switcher", ref enabled))
+            {
+                _config.EnableAutoSwitcher = enabled;
+                dirty = true;
+                if (enabled)
+                    _switcherService.ScheduleEvaluation(50);
+            }
 
-        ImGui.SameLine();
-        var ignoreHair = _config.IgnoreHairAndMakeupInMatch;
-        if (ImGui.Checkbox("Ignore Hair/Makeup in Design Match", ref ignoreHair))
-        {
-            _config.IgnoreHairAndMakeupInMatch = ignoreHair;
-            dirty = true;
-        }
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Ignore Hairstyle, Hair Color, Highlights, Face Paint, and Lipstick when matching a Glamourer Design rule.\nRecommended so changing your hair does not break your design match.");
+            ImGui.TableNextColumn();
+            var ignoreHair = _config.IgnoreHairAndMakeupInMatch;
+            if (ImGui.Checkbox("Ignore Hair/Makeup in Design Match", ref ignoreHair))
+            {
+                _config.IgnoreHairAndMakeupInMatch = ignoreHair;
+                dirty = true;
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Ignore Hairstyle, Hair Color, Highlights, Face Paint, and Lipstick when matching a Glamourer Design rule.\nRecommended so changing your hair does not break your design match.");
 
-        var redraw = _config.RedrawOnCollectionSwitch;
-        if (ImGui.Checkbox("Redraw Self on Switch", ref redraw))
-        {
-            _config.RedrawOnCollectionSwitch = redraw;
-            dirty = true;
-        }
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            var redraw = _config.RedrawOnCollectionSwitch;
+            if (ImGui.Checkbox("Redraw Self on Switch", ref redraw))
+            {
+                _config.RedrawOnCollectionSwitch = redraw;
+                dirty = true;
+            }
 
-        ImGui.SameLine();
-        var switchUi = _config.AlsoSwitchSelectedUi;
-        if (ImGui.Checkbox("Also Switch Penumbra Selected (UI) Collection", ref switchUi))
-        {
-            _config.AlsoSwitchSelectedUi = switchUi;
-            dirty = true;
+            ImGui.TableNextColumn();
+            var switchUi = _config.AlsoSwitchSelectedUi;
+            if (ImGui.Checkbox("Also Switch Penumbra Selected (UI) Collection", ref switchUi))
+            {
+                _config.AlsoSwitchSelectedUi = switchUi;
+                dirty = true;
+            }
+
+            ImGui.EndTable();
         }
 
         ImGui.SetNextItemWidth(260);
