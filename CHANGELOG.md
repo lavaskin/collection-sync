@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Replaced plain-text button symbols with icons and hover tooltips across the window.
 
+### Fixed
+
+- Fixed searchable dropdowns widening and visibly shrinking back down when opened with long collection, design, or mod names.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
