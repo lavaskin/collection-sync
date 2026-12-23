@@ -33,6 +33,9 @@ public static partial class OptionRemapper
     public static string? FindNoneOption(IReadOnlyList<string> options)
         => options.FirstOrDefault(IsNoneOption);
 
+    public static bool IsCombinedSizeToken(string cleanedText)
+        => CombinedSizeRegex().IsMatch(cleanedText);
+
     public static Regex GetTokenRegex(string rawToken)
     {
         var token = Clean(rawToken);
@@ -43,130 +46,42 @@ public static partial class OptionRemapper
         });
     }
 
-    public static bool GroupMatchesRule(string groupName, RemapRule rule)
+    public static List<CompiledRemapRule> CompileRules(IReadOnlyList<RemapRule> rules)
     {
-        var gl = Clean(groupName).ToLowerInvariant();
-        if (gl.Length == 0)
-            return false;
-
-        if (rule.GroupIncludeKeywords.Count > 0 && !MatchesAnyKeyword(gl, rule.GroupIncludeKeywords))
-            return false;
-
-        if (rule.GroupExcludeKeywords.Count > 0 && MatchesAnyKeyword(gl, rule.GroupExcludeKeywords))
+        var compiled = new List<CompiledRemapRule>(rules.Count);
+        foreach (var rule in rules)
         {
-            if (rule.GroupExcludeOverrideKeywords.Count == 0 || !MatchesAnyKeyword(gl, rule.GroupExcludeOverrideKeywords))
-                return false;
-        }
-
-        return true;
-    }
-
-    private static bool MatchesAnyKeyword(string lowerText, IReadOnlyList<string> keywords)
-    {
-        foreach (var raw in keywords)
-        {
-            var kw = Clean(raw).ToLowerInvariant();
-            if (kw.Length == 0)
+            if (!rule.Enabled)
                 continue;
 
-            if (kw.Length <= 3)
-            {
-                if (GetTokenRegex(kw).IsMatch(lowerText))
-                    return true;
-            }
-            else if (lowerText.Contains(kw, StringComparison.Ordinal))
-            {
-                return true;
-            }
+            var c = CompiledRemapRule.Compile(rule);
+            if (c.HasTokens)
+                compiled.Add(c);
         }
 
-        return false;
+        return compiled;
     }
+
+    public static bool GroupMatchesRule(string groupName, RemapRule rule)
+        => CompiledRemapRule.Compile(rule).MatchesGroup(groupName);
 
     public static string? FindOptionEquivalent(string selectedOpt, IReadOnlyList<string> allOpts, RemapRule rule)
-    {
-        var sourceTokens = CleanTokens(rule.SourceTokens);
-        var targetTokens = CleanTokens(rule.TargetTokens);
-        if (sourceTokens.Count == 0 || targetTokens.Count == 0)
-            return null;
-
-        var cleanedSel = Clean(selectedOpt);
-        if (cleanedSel.Length == 0)
-            return null;
-
-        if (rule.SkipCombinedSizeTokens && CombinedSizeRegex().IsMatch(cleanedSel))
-            return null;
-
-        var byNorm = BuildNormalizedLookup(allOpts);
-
-        // Pass 1: exact token substitution preserving surrounding qualifiers.
-        foreach (var srcTok in sourceTokens)
-        {
-            var re = GetTokenRegex(srcTok);
-            if (!re.IsMatch(cleanedSel))
-                continue;
-
-            foreach (var tgtTok in targetTokens)
-            {
-                var cand = re.Replace(cleanedSel, tgtTok);
-                if (byNorm.TryGetValue(cand, out var matched) && matched != selectedOpt)
-                    return matched;
-            }
-        }
-
-        // Pass 2: compound option fallback (e.g. "Large & Omoi" -> "Medium & Sayonara").
-        if (rule.AllowCompoundFallback)
-        {
-            var wordSources = sourceTokens.Where(t => t.Length >= 2).ToList();
-            var wordTargets = targetTokens.Where(t => t.Length >= 2).ToList();
-
-            if (wordSources.Count > 0 && wordTargets.Count > 0 && wordSources.Any(s => GetTokenRegex(s).IsMatch(cleanedSel)))
-            {
-                var presentQualifiers = CleanTokens(rule.PreservedQualifiers)
-                    .Where(q => GetTokenRegex(q).IsMatch(cleanedSel))
-                    .ToList();
-                var absentExclusives = CleanTokens(rule.ExclusiveQualifiers)
-                    .Where(q => !GetTokenRegex(q).IsMatch(cleanedSel))
-                    .ToList();
-
-                var candidates = new List<string>();
-                foreach (var opt in allOpts)
-                {
-                    var co = Clean(opt);
-                    if (opt == selectedOpt || co.Length == 0)
-                        continue;
-                    if (rule.SkipCombinedSizeTokens && CombinedSizeRegex().IsMatch(co))
-                        continue;
-                    if (!wordTargets.Any(t => GetTokenRegex(t).IsMatch(co)))
-                        continue;
-                    if (!presentQualifiers.All(q => GetTokenRegex(q).IsMatch(co)))
-                        continue;
-                    if (absentExclusives.Any(q => GetTokenRegex(q).IsMatch(co)))
-                        continue;
-
-                    candidates.Add(opt);
-                }
-
-                if (candidates.Count == 1)
-                    return candidates[0];
-            }
-        }
-
-        return null;
-    }
+        => CompiledRemapRule.Compile(rule).FindOptionEquivalent(selectedOpt, allOpts);
 
     public static string? FindOptionEquivalentAcrossRules(
         string selectedOpt,
         IReadOnlyList<string> allOpts,
-        IReadOnlyList<RemapRule> applicableRules)
+        IReadOnlyList<CompiledRemapRule> applicableRules,
+        IReadOnlyDictionary<string, string>? byNorm = null)
     {
+        var lookup = byNorm ?? BuildNormalizedLookup(allOpts);
         var current = selectedOpt;
         var changed = false;
 
         // Try each rule in order (allowing sequential chaining when intermediate options exist).
         foreach (var rule in applicableRules)
         {
-            var next = FindOptionEquivalent(current, allOpts, rule);
+            var next = rule.FindOptionEquivalent(current, allOpts, lookup);
             if (next is not null)
             {
                 current = next;
@@ -185,39 +100,12 @@ public static partial class OptionRemapper
             if (cleanedSel.Length == 0)
                 return null;
 
-            var byNorm = BuildNormalizedLookup(allOpts);
             var candidates = new List<string> { cleanedSel };
-
             foreach (var rule in applicableRules)
             {
-                if (rule.SkipCombinedSizeTokens && CombinedSizeRegex().IsMatch(cleanedSel))
-                    continue;
-
-                var srcTokens = CleanTokens(rule.SourceTokens);
-                var tgtTokens = CleanTokens(rule.TargetTokens);
-                if (srcTokens.Count == 0 || tgtTokens.Count == 0)
-                    continue;
-
-                var expanded = new List<string>(candidates);
-                foreach (var text in candidates)
-                {
-                    foreach (var srcTok in srcTokens)
-                    {
-                        var re = GetTokenRegex(srcTok);
-                        if (!re.IsMatch(text))
-                            continue;
-
-                        foreach (var tgtTok in tgtTokens)
-                        {
-                            var replaced = re.Replace(text, tgtTok);
-                            if (byNorm.TryGetValue(replaced, out var matched) && matched != selectedOpt)
-                                return matched;
-
-                            if (expanded.Count < 64 && !expanded.Contains(replaced, StringComparer.OrdinalIgnoreCase))
-                                expanded.Add(replaced);
-                        }
-                    }
-                }
+                var matched = rule.ExpandCompositionCandidates(cleanedSel, selectedOpt, lookup, candidates, out var expanded);
+                if (matched is not null)
+                    return matched;
 
                 candidates = expanded;
             }
@@ -227,90 +115,22 @@ public static partial class OptionRemapper
     }
 
     public static string? FindSiblingTargetGroup(string groupName, IEnumerable<string> allGroupNames, RemapRule rule)
-    {
-        if (!rule.MatchSiblingGroups || !GroupMatchesRule(groupName, rule))
-            return null;
-
-        var sourceTokens = CleanTokens(rule.SourceTokens);
-        var targetTokens = CleanTokens(rule.TargetTokens);
-        if (sourceTokens.Count == 0 || targetTokens.Count == 0)
-            return null;
-
-        var cleaned = Clean(groupName);
-        if (cleaned.Length == 0)
-            return null;
-
-        var byNorm = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in allGroupNames)
-            byNorm.TryAdd(Clean(g), g);
-
-        foreach (var srcTok in sourceTokens)
-        {
-            var re = GetTokenRegex(srcTok);
-            if (!re.IsMatch(cleaned))
-                continue;
-
-            foreach (var tgtTok in targetTokens)
-            {
-                var cand = re.Replace(cleaned, tgtTok);
-                if (byNorm.TryGetValue(cand, out var matched) && matched != groupName)
-                    return matched;
-            }
-        }
-
-        return null;
-    }
+        => CompiledRemapRule.Compile(rule).FindSiblingTargetGroup(groupName, BuildNormalizedLookup(allGroupNames));
 
     public static bool MatchesAnySourceRule(
         IReadOnlyList<string> options,
         string groupName,
         IReadOnlyList<RemapRule> rules)
+        => MatchesAnySourceRule(options, groupName, CompileRules(rules));
+
+    public static bool MatchesAnySourceRule(
+        IReadOnlyList<string> options,
+        string groupName,
+        IReadOnlyList<CompiledRemapRule> compiledRules)
     {
-        foreach (var rule in rules)
+        foreach (var rule in compiledRules)
         {
-            if (!rule.Enabled || !GroupMatchesRule(groupName, rule))
-                continue;
-
-            var srcTokens = CleanTokens(rule.SourceTokens);
-            foreach (var opt in options)
-            {
-                var cleaned = Clean(opt);
-                if (cleaned.Length == 0)
-                    continue;
-                if (rule.SkipCombinedSizeTokens && CombinedSizeRegex().IsMatch(cleaned))
-                    continue;
-                if (srcTokens.Any(tok => GetTokenRegex(tok).IsMatch(cleaned)))
-                    return true;
-            }
-        }
-
-        return false;
-    }
-
-    public static bool LooksLikeUnmatchedSourceOption(string selectedOpt, RemapRule rule)
-    {
-        if (!rule.WarnOnUnmatchedSource)
-            return false;
-
-        var cleaned = Clean(selectedOpt);
-        if (cleaned.Length == 0)
-            return false;
-        if (rule.SkipCombinedSizeTokens && CombinedSizeRegex().IsMatch(cleaned))
-            return false;
-
-        // Avoid noisy false warnings on standalone single-letter tokens unless a multi-character
-        // source token matches (or a qualifier + single-letter token appears together).
-        var srcTokens = CleanTokens(rule.SourceTokens);
-        foreach (var tok in srcTokens)
-        {
-            if (tok.Length >= 2 && GetTokenRegex(tok).IsMatch(cleaned))
-                return true;
-        }
-
-        var qualifiers = CleanTokens(rule.PreservedQualifiers);
-        if (qualifiers.Count > 0 && qualifiers.Any(q => GetTokenRegex(q).IsMatch(cleaned)))
-        {
-            if (srcTokens.Any(tok => tok.Length == 1 && GetTokenRegex(tok).IsMatch(cleaned)))
+            if (rule.MatchesGroup(groupName) && rule.MatchesAnySourceOption(options))
                 return true;
         }
 
@@ -323,16 +143,23 @@ public static partial class OptionRemapper
         IReadOnlyDictionary<string, List<string>> sourceSettings,
         IReadOnlyList<RemapRule> rules,
         bool sourceEnabled)
+        => ComputeOverrides(modDir, availableGroups, sourceSettings, CompileRules(rules), sourceEnabled);
+
+    public static RemapResult ComputeOverrides(
+        string modDir,
+        IReadOnlyDictionary<string, ModGroupDefinition> availableGroups,
+        IReadOnlyDictionary<string, List<string>> sourceSettings,
+        IReadOnlyList<CompiledRemapRule> compiledRules,
+        bool sourceEnabled)
     {
         var overrides = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var warnings = new List<RemapWarning>();
 
-        var enabledRules = rules.Where(r => r.Enabled && r.SourceTokens.Count > 0 && r.TargetTokens.Count > 0).ToList();
-        if (enabledRules.Count == 0)
+        if (compiledRules.Count == 0)
             return new RemapResult(overrides, warnings);
 
         var handledSiblingGroups = new HashSet<string>(StringComparer.Ordinal);
-        var allGroupNames = availableGroups.Keys.ToList();
+        var groupsByNorm = BuildNormalizedLookup(availableGroups.Keys);
 
         // 1. Check sibling groups (e.g. "Rue L" + "Rue M", or "Bibo+" + "TBSE").
         foreach (var (groupName, groupDef) in availableGroups)
@@ -341,9 +168,9 @@ public static partial class OptionRemapper
                 continue;
 
             string? siblingName = null;
-            foreach (var rule in enabledRules)
+            foreach (var rule in compiledRules)
             {
-                siblingName = FindSiblingTargetGroup(groupName, allGroupNames, rule);
+                siblingName = rule.FindSiblingTargetGroup(groupName, groupsByNorm);
                 if (siblingName is not null)
                     break;
             }
@@ -386,25 +213,26 @@ public static partial class OptionRemapper
             }
         }
 
-        // 2. Check within-group options across all enabled rules applicable to each group.
+        // 2. Check within-group options across all compiled rules applicable to each group.
         foreach (var (groupName, groupDef) in availableGroups)
         {
             if (handledSiblingGroups.Contains(groupName) || groupDef.Options.Length == 0)
                 continue;
 
-            var applicableRules = enabledRules.Where(r => GroupMatchesRule(groupName, r)).ToList();
+            var applicableRules = compiledRules.Where(r => r.MatchesGroup(groupName)).ToList();
             if (applicableRules.Count == 0)
                 continue;
 
             if (!sourceSettings.TryGetValue(groupName, out var srcSelected) || srcSelected.Count == 0)
                 continue;
 
+            var optionsByNorm = BuildNormalizedLookup(groupDef.Options);
             var newSelected = new List<string>(srcSelected.Count);
             var changed = false;
 
             foreach (var opt in srcSelected)
             {
-                var equiv = FindOptionEquivalentAcrossRules(opt, groupDef.Options, applicableRules);
+                var equiv = FindOptionEquivalentAcrossRules(opt, groupDef.Options, applicableRules, optionsByNorm);
                 if (equiv is not null)
                 {
                     newSelected.Add(equiv);
@@ -413,7 +241,7 @@ public static partial class OptionRemapper
                 else
                 {
                     newSelected.Add(opt);
-                    if (sourceEnabled && applicableRules.Any(r => LooksLikeUnmatchedSourceOption(opt, r)))
+                    if (sourceEnabled && applicableRules.Any(r => r.LooksLikeUnmatchedSourceOption(opt)))
                     {
                         warnings.Add(new RemapWarning(
                             modDir,
@@ -430,24 +258,11 @@ public static partial class OptionRemapper
         return new RemapResult(overrides, warnings);
     }
 
-    private static List<string> CleanTokens(IReadOnlyList<string> tokens)
-    {
-        var result = new List<string>(tokens.Count);
-        foreach (var t in tokens)
-        {
-            var c = Clean(t);
-            if (c.Length > 0)
-                result.Add(c);
-        }
-
-        return result;
-    }
-
-    private static Dictionary<string, string> BuildNormalizedLookup(IReadOnlyList<string> options)
+    internal static Dictionary<string, string> BuildNormalizedLookup(IEnumerable<string> values)
     {
         var byNorm = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var opt in options)
-            byNorm.TryAdd(Clean(opt), opt);
+        foreach (var value in values)
+            byNorm.TryAdd(Clean(value), value);
         return byNorm;
     }
 }

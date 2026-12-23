@@ -36,28 +36,15 @@ public sealed class RemapRule
     public bool         AllowCompoundFallback        { get; set; } = true;
     public bool         SkipCombinedSizeTokens       { get; set; } = false;
     public bool         WarnOnUnmatchedSource        { get; set; } = true;
-
-    public RemapRule Clone()
-        => new()
-        {
-            Enabled                      = Enabled,
-            Name                         = Name,
-            SourceTokens                 = [.. SourceTokens],
-            TargetTokens                 = [.. TargetTokens],
-            GroupIncludeKeywords         = [.. GroupIncludeKeywords],
-            GroupExcludeKeywords         = [.. GroupExcludeKeywords],
-            GroupExcludeOverrideKeywords = [.. GroupExcludeOverrideKeywords],
-            PreservedQualifiers          = [.. PreservedQualifiers],
-            ExclusiveQualifiers          = [.. ExclusiveQualifiers],
-            MatchSiblingGroups           = MatchSiblingGroups,
-            AllowCompoundFallback        = AllowCompoundFallback,
-            SkipCombinedSizeTokens       = SkipCombinedSizeTokens,
-            WarnOnUnmatchedSource        = WarnOnUnmatchedSource,
-        };
 }
 
 public static class RemapPresets
 {
+    private readonly record struct PresetDefinition(
+        RemapPreset Preset,
+        string DisplayName,
+        Func<List<RemapRule>> CreateRules);
+
     private static readonly string[] NonChestGroupKeywords =
     [
         "bottom", "bot", "butt", "bumbum", "cheek", "leg", "legs", "pant", "pants", "trouser",
@@ -89,71 +76,47 @@ public static class RemapPresets
     private static readonly string[] MediumTokens = ["medium", "med", "md", "m"];
     private static readonly string[] SmallTokens  = ["small", "smol", "sm", "s"];
 
-    public static readonly RemapPreset[] AllChoices =
+    private static readonly string[] BiboTokens   = ["bibo+", "bibo"];
+    private static readonly string[] YabTokens    = ["yab", "yet another body"];
+    private static readonly string[] RueTokens    = ["rue+", "rue"];
+    private static readonly string[] TbseTokens   = ["tbse", "the body se"];
+    private static readonly string[] MiqoteTokens = ["miqo'te", "miqote", "miqo"];
+    private static readonly string[] AuRaTokens   = ["au ra", "aura"];
+    private static readonly string[] RaenTokens   = ["raen"];
+    private static readonly string[] XaelaTokens  = ["xaela"];
+
+    private static readonly PresetDefinition[] Definitions =
     [
-        RemapPreset.MirrorOnly,
-        RemapPreset.ChestLargeToMedium,
-        RemapPreset.ChestMediumToLarge,
-        RemapPreset.ChestLargeToSmall,
-        RemapPreset.ChestSmallToLarge,
-        RemapPreset.ChestMediumToSmall,
-        RemapPreset.ChestSmallToMedium,
-        RemapPreset.BodyBiboToYab,
-        RemapPreset.BodyBiboToRue,
-        RemapPreset.BodyBiboToTbse,
-        RemapPreset.BodyYabToRue,
-        RemapPreset.BodyRueToYab,
-        RemapPreset.RaceMiqoteToAuRa,
-        RemapPreset.RaceAuRaToMiqote,
-        RemapPreset.RaceRaenToXaela,
-        RemapPreset.RaceXaelaToRaen,
-        RemapPreset.Custom,
+        new(RemapPreset.MirrorOnly,         "Mirror Only (No Remap)",  static () => []),
+        new(RemapPreset.ChestLargeToMedium, "Chest: Large -> Medium",  static () => [MakeChestRule("Large -> Medium", LargeTokens, MediumTokens)]),
+        new(RemapPreset.ChestMediumToLarge, "Chest: Medium -> Large",  static () => [MakeChestRule("Medium -> Large", MediumTokens, LargeTokens)]),
+        new(RemapPreset.ChestLargeToSmall,  "Chest: Large -> Small",   static () => [MakeChestRule("Large -> Small", LargeTokens, SmallTokens)]),
+        new(RemapPreset.ChestSmallToLarge,  "Chest: Small -> Large",   static () => [MakeChestRule("Small -> Large", SmallTokens, LargeTokens)]),
+        new(RemapPreset.ChestMediumToSmall, "Chest: Medium -> Small",  static () => [MakeChestRule("Medium -> Small", MediumTokens, SmallTokens)]),
+        new(RemapPreset.ChestSmallToMedium, "Chest: Small -> Medium",  static () => [MakeChestRule("Small -> Medium", SmallTokens, MediumTokens)]),
+        new(RemapPreset.BodyBiboToYab,      "Body: Bibo+ -> YAB",      static () => [MakeGenericRule("Bibo+ -> YAB", BiboTokens, YabTokens)]),
+        new(RemapPreset.BodyBiboToRue,      "Body: Bibo+ -> Rue+",     static () => [MakeGenericRule("Bibo+ -> Rue+", BiboTokens, RueTokens)]),
+        new(RemapPreset.BodyBiboToTbse,     "Body: Bibo+ -> TBSE",     static () => [MakeGenericRule("Bibo+ -> TBSE", BiboTokens, TbseTokens)]),
+        new(RemapPreset.BodyYabToRue,       "Body: YAB -> Rue+",       static () => [MakeGenericRule("YAB -> Rue+", YabTokens, RueTokens)]),
+        new(RemapPreset.BodyRueToYab,       "Body: Rue+ -> YAB",       static () => [MakeGenericRule("Rue+ -> YAB", RueTokens, YabTokens)]),
+        new(RemapPreset.RaceMiqoteToAuRa,   "Race: Miqo'te -> Au Ra",  static () => [MakeGenericRule("Miqo'te -> Au Ra", MiqoteTokens, AuRaTokens)]),
+        new(RemapPreset.RaceAuRaToMiqote,   "Race: Au Ra -> Miqo'te",  static () => [MakeGenericRule("Au Ra -> Miqo'te", AuRaTokens, MiqoteTokens)]),
+        new(RemapPreset.RaceRaenToXaela,    "Race: Raen -> Xaela",     static () => [MakeGenericRule("Raen -> Xaela", RaenTokens, XaelaTokens)]),
+        new(RemapPreset.RaceXaelaToRaen,    "Race: Xaela -> Raen",     static () => [MakeGenericRule("Xaela -> Raen", XaelaTokens, RaenTokens)]),
+        new(RemapPreset.Custom,             "Custom Rules...",         static () => []),
     ];
 
+    private static readonly Dictionary<RemapPreset, PresetDefinition> ByPreset =
+        Definitions.ToDictionary(d => d.Preset);
+
+    public static readonly RemapPreset[] AllChoices =
+        Definitions.Select(d => d.Preset).ToArray();
+
     public static string DisplayName(RemapPreset preset)
-        => preset switch
-        {
-            RemapPreset.MirrorOnly         => "Mirror Only (No Remap)",
-            RemapPreset.ChestLargeToMedium => "Chest: Large -> Medium",
-            RemapPreset.ChestMediumToLarge => "Chest: Medium -> Large",
-            RemapPreset.ChestLargeToSmall  => "Chest: Large -> Small",
-            RemapPreset.ChestSmallToLarge  => "Chest: Small -> Large",
-            RemapPreset.ChestMediumToSmall => "Chest: Medium -> Small",
-            RemapPreset.ChestSmallToMedium => "Chest: Small -> Medium",
-            RemapPreset.BodyBiboToYab      => "Body: Bibo+ -> YAB",
-            RemapPreset.BodyBiboToRue      => "Body: Bibo+ -> Rue+",
-            RemapPreset.BodyBiboToTbse     => "Body: Bibo+ -> TBSE",
-            RemapPreset.BodyYabToRue       => "Body: YAB -> Rue+",
-            RemapPreset.BodyRueToYab       => "Body: Rue+ -> YAB",
-            RemapPreset.RaceMiqoteToAuRa   => "Race: Miqo'te -> Au Ra",
-            RemapPreset.RaceAuRaToMiqote   => "Race: Au Ra -> Miqo'te",
-            RemapPreset.RaceRaenToXaela    => "Race: Raen -> Xaela",
-            RemapPreset.RaceXaelaToRaen    => "Race: Xaela -> Raen",
-            RemapPreset.Custom             => "Custom Rules...",
-            _                              => preset.ToString(),
-        };
+        => ByPreset.TryGetValue(preset, out var def) ? def.DisplayName : preset.ToString();
 
     public static List<RemapRule> CreateRules(RemapPreset preset)
-        => preset switch
-        {
-            RemapPreset.MirrorOnly         => [],
-            RemapPreset.ChestLargeToMedium => [MakeChestRule("Large -> Medium", LargeTokens, MediumTokens)],
-            RemapPreset.ChestMediumToLarge => [MakeChestRule("Medium -> Large", MediumTokens, LargeTokens)],
-            RemapPreset.ChestLargeToSmall  => [MakeChestRule("Large -> Small", LargeTokens, SmallTokens)],
-            RemapPreset.ChestSmallToLarge  => [MakeChestRule("Small -> Large", SmallTokens, LargeTokens)],
-            RemapPreset.ChestMediumToSmall => [MakeChestRule("Medium -> Small", MediumTokens, SmallTokens)],
-            RemapPreset.ChestSmallToMedium => [MakeChestRule("Small -> Medium", SmallTokens, MediumTokens)],
-            RemapPreset.BodyBiboToYab      => [MakeGenericRule("Bibo+ -> YAB", ["bibo+", "bibo"], ["yab", "yet another body"])],
-            RemapPreset.BodyBiboToRue      => [MakeGenericRule("Bibo+ -> Rue+", ["bibo+", "bibo"], ["rue+", "rue"])],
-            RemapPreset.BodyBiboToTbse     => [MakeGenericRule("Bibo+ -> TBSE", ["bibo+", "bibo"], ["tbse", "the body se"])],
-            RemapPreset.BodyYabToRue       => [MakeGenericRule("YAB -> Rue+", ["yab", "yet another body"], ["rue+", "rue"])],
-            RemapPreset.BodyRueToYab       => [MakeGenericRule("Rue+ -> YAB", ["rue+", "rue"], ["yab", "yet another body"])],
-            RemapPreset.RaceMiqoteToAuRa   => [MakeGenericRule("Miqo'te -> Au Ra", ["miqo'te", "miqote", "miqo"], ["au ra", "aura"])],
-            RemapPreset.RaceAuRaToMiqote   => [MakeGenericRule("Au Ra -> Miqo'te", ["au ra", "aura"], ["miqo'te", "miqote", "miqo"])],
-            RemapPreset.RaceRaenToXaela    => [MakeGenericRule("Raen -> Xaela", ["raen"], ["xaela"])],
-            RemapPreset.RaceXaelaToRaen    => [MakeGenericRule("Xaela -> Raen", ["xaela"], ["raen"])],
-            _                              => [],
-        };
+        => ByPreset.TryGetValue(preset, out var def) ? def.CreateRules() : [];
 
     private static RemapRule MakeChestRule(string name, string[] sourceTokens, string[] targetTokens)
         => new()

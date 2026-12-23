@@ -1,36 +1,43 @@
 namespace CollectionSync.Core;
 
-public readonly record struct SyncEdge(int PairIndex, Guid SourceId, Guid TargetId);
+public readonly record struct SyncEdge<T>(T Pair, Guid SourceId, Guid TargetId);
 
 public static class SyncGraph
 {
     /// <summary>
-    /// Resolves all downstream sync pairs reachable from a changed source collection in BFS order,
-    /// guarding against cycles so chains like A -> B -> C propagate safely without looping.
+    /// Resolves all downstream sync pairs reachable from a changed source collection in BFS order.
+    /// Guards against cycles by skipping edges targeting any already-expanded source collection so
+    /// chains like A -> B -> C propagate safely without writing back over upstream collections.
     /// </summary>
-    public static List<int> ResolveDownstreamPairs(Guid changedSourceId, IReadOnlyList<SyncEdge> enabledEdges)
+    public static List<T> ResolveDownstreamPairs<T>(Guid changedSourceId, IReadOnlyList<SyncEdge<T>> enabledEdges)
     {
-        var orderedPairs = new List<int>();
+        var orderedPairs = new List<T>();
         if (changedSourceId == Guid.Empty || enabledEdges.Count == 0)
             return orderedPairs;
 
-        var visitedSources = new HashSet<Guid> { changedSourceId };
-        var visitedEdges = new HashSet<int>();
+        var queuedSources = new HashSet<Guid> { changedSourceId };
+        var expandedSources = new HashSet<Guid>();
+        var visitedEdgeIndices = new HashSet<int>();
         var queue = new Queue<Guid>();
         queue.Enqueue(changedSourceId);
 
         while (queue.Count > 0)
         {
             var currentSource = queue.Dequeue();
-            foreach (var edge in enabledEdges)
+            expandedSources.Add(currentSource);
+
+            for (var i = 0; i < enabledEdges.Count; i++)
             {
+                var edge = enabledEdges[i];
                 if (edge.SourceId != currentSource || edge.TargetId == Guid.Empty || edge.TargetId == edge.SourceId)
                     continue;
-                if (!visitedEdges.Add(edge.PairIndex))
+                if (expandedSources.Contains(edge.TargetId))
+                    continue;
+                if (!visitedEdgeIndices.Add(i))
                     continue;
 
-                orderedPairs.Add(edge.PairIndex);
-                if (visitedSources.Add(edge.TargetId))
+                orderedPairs.Add(edge.Pair);
+                if (queuedSources.Add(edge.TargetId))
                     queue.Enqueue(edge.TargetId);
             }
         }

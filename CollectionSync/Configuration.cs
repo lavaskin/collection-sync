@@ -183,6 +183,9 @@ public sealed class SyncPairConfig
 
     public IReadOnlyList<RemapRule> GetEffectiveRules()
         => Preset is RemapPreset.Custom ? CustomRules : RemapPresets.CreateRules(Preset);
+
+    public SyncScopeOptions ToScopeOptions()
+        => new(SyncEnabled, SyncPriority, SyncOptions, AutoRemapNewMods, ForceRemapOnSync);
 }
 
 public sealed class DesignCollectionRule

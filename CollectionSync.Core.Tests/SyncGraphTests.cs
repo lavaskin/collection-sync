@@ -12,54 +12,81 @@ public sealed class SyncGraphTests
         var b = Guid.NewGuid();
         var c = Guid.NewGuid();
 
-        var edges = new List<SyncEdge>
+        var edges = new List<SyncEdge<string>>
         {
-            new(0, a, b),
-            new(1, b, c),
+            new("A->B", a, b),
+            new("B->C", b, c),
         };
 
         var order = SyncGraph.ResolveDownstreamPairs(a, edges);
 
-        Assert.Equal([0, 1], order);
+        Assert.Equal(["A->B", "B->C"], order);
     }
 
     [Fact]
-    public void ResolveDownstreamPairs_HandlesFanOutAndDiamond()
+    public void ResolveDownstreamPairs_HandlesFanOutDiamondAndDownstream()
     {
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
         var c = Guid.NewGuid();
         var d = Guid.NewGuid();
+        var e = Guid.NewGuid();
 
-        var edges = new List<SyncEdge>
+        var edges = new List<SyncEdge<string>>
         {
-            new(0, a, b),
-            new(1, a, c),
-            new(2, b, d),
-            new(3, c, d),
+            new("A->B", a, b),
+            new("A->C", a, c),
+            new("B->D", b, d),
+            new("C->D", c, d),
+            new("D->E", d, e),
         };
 
         var order = SyncGraph.ResolveDownstreamPairs(a, edges);
 
-        Assert.Equal([0, 1, 2, 3], order);
+        Assert.Equal(["A->B", "A->C", "B->D", "C->D", "D->E"], order);
     }
 
     [Fact]
-    public void ResolveDownstreamPairs_StopsCyclesWithoutLooping()
+    public void ResolveDownstreamPairs_StopsCyclesWithoutOverwritingOrigin()
     {
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
         var c = Guid.NewGuid();
 
-        var edges = new List<SyncEdge>
+        var edges = new List<SyncEdge<string>>
         {
-            new(0, a, b),
-            new(1, b, c),
-            new(2, c, a),
+            new("A->B", a, b),
+            new("B->C", b, c),
+            new("C->A", c, a),
         };
 
         var order = SyncGraph.ResolveDownstreamPairs(a, edges);
 
-        Assert.Equal([0, 1, 2], order);
+        Assert.Equal(["A->B", "B->C"], order);
+    }
+
+    [Fact]
+    public void ResolveDownstreamPairs_StopsTwoWayAndLollipopCycles()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var c = Guid.NewGuid();
+
+        var twoWay = new List<SyncEdge<string>>
+        {
+            new("A->B", a, b),
+            new("B->A", b, a),
+        };
+
+        Assert.Equal(["A->B"], SyncGraph.ResolveDownstreamPairs(a, twoWay));
+
+        var lollipop = new List<SyncEdge<string>>
+        {
+            new("A->B", a, b),
+            new("B->C", b, c),
+            new("C->B", c, b),
+        };
+
+        Assert.Equal(["A->B", "B->C"], SyncGraph.ResolveDownstreamPairs(a, lollipop));
     }
 }

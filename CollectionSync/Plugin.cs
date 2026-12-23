@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 
         _penumbra        = new PenumbraBridge(PluginInterface, Log);
         _glamourer       = new GlamourerBridge(PluginInterface, Log);
-        _syncService     = new CollectionSyncService(_config, _penumbra, Framework, Log, _activity);
+        _syncService     = new CollectionSyncService(_config, _penumbra, Framework, _activity);
         _switcherService = new CollectionSwitcherService(_config, _penumbra, _glamourer, ObjectTable, ClientState, Framework, Log, _activity);
         _mainWindow      = new MainWindow(_config, SaveConfig, _penumbra, _glamourer, _syncService, _switcherService, _activity);
 

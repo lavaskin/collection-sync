@@ -191,4 +191,18 @@ public sealed class OptionRemapperTests
         Assert.Single(result.Warnings);
         Assert.Equal("OnlySmallMod", result.Warnings[0].ModDir);
     }
+
+    [Fact]
+    public void RemapPresets_AllChoicesHaveDisplayNamesAndValidRules()
+    {
+        foreach (var preset in RemapPresets.AllChoices)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(RemapPresets.DisplayName(preset)));
+            var compiled = OptionRemapper.CompileRules(RemapPresets.CreateRules(preset));
+            if (preset is RemapPreset.MirrorOnly or RemapPreset.Custom)
+                Assert.Empty(compiled);
+            else
+                Assert.NotEmpty(compiled);
+        }
+    }
 }
