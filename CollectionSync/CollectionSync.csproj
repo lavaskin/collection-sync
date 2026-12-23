@@ -9,6 +9,7 @@
     <Description>Keeps Penumbra variant collections in sync live with customizable option-remapping rules (body types, sizes, races, or pure mirroring), and automatically switches your active Penumbra collection based on your Glamourer design or character race.</Description>
     <RepoUrl>https://github.com/lavaskin/collection-sync</RepoUrl>
     <Tags>penumbra;glamourer;collections;sync</Tags>
+    <IconUrl>https://raw.githubusercontent.com/lavaskin/collection-sync/main/images/icon.png</IconUrl>
     <AcceptsFeedback>false</AcceptsFeedback>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -21,6 +22,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CollectionSync.Core\CollectionSync.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\images\icon.png" Link="images\icon.png" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
 </Project>
