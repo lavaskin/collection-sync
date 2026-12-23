@@ -9,14 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Built-in option-remapping presets for body types (Bibo+, YAB, Rue+, TBSE), races, subraces, chest sizes (including `lorge` and `smol` aliases), and mirror-only syncing.
-- Custom stackable remap rules per sync pair with editable source/target tokens, group include/exclude filters, and preserved qualifiers.
-- Per-pair sync scope toggles (Enabled, Priority, Options) and an Ignored Mods editor, plus one-click Ignore buttons in the sync preview.
-- Live multi-hop sync chain propagation (e.g. A -> B -> C) with cycle protection.
+- Built-in remapping presets for body types (Bibo+, YAB, Rue+, TBSE), races, subraces, chest sizes (including `lorge` and `smol`), and mirror-only syncing.
+- Custom stackable remap rules per sync pair, with editable name aliases, option-group include/exclude filters, and preserved style keywords.
+- Per-pair toggles for what gets synced (Enabled, Priority, Options), an Ignored Mods list, and one-click Ignore buttons in the sync preview.
+- Live syncing across chained collections (for example, A -> B -> C) without looping back on itself.
 
 ### Changed
 
-- Generalized the Collection Sync tab and plugin descriptions beyond chest-size syncing; existing settings migrate automatically.
+- Expanded Collection Sync beyond chest-size matching to support body types, races, and custom option rules while keeping your existing settings intact.
 
 ## [0.1.0] - 2026-12-23
 
