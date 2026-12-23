@@ -89,4 +89,41 @@ public sealed class SyncGraphTests
 
         Assert.Equal(["A->B", "B->C"], SyncGraph.ResolveDownstreamPairs(a, lollipop));
     }
+
+    [Fact]
+    public void ResolveExecutionOrder_OrdersUpstreamBeforeDownstreamRegardlessOfListOrder()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var c = Guid.NewGuid();
+        var d = Guid.NewGuid();
+
+        var edges = new List<SyncEdge<string>>
+        {
+            new("B->C", b, c),
+            new("A->B", a, b),
+            new("C->D", c, d),
+        };
+
+        var order = SyncGraph.ResolveExecutionOrder(edges);
+
+        Assert.Equal(["A->B", "B->C", "C->D"], order);
+    }
+
+    [Fact]
+    public void ResolveExecutionOrder_HandlesCyclesGracefully()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+
+        var edges = new List<SyncEdge<string>>
+        {
+            new("A->B", a, b),
+            new("B->A", b, a),
+        };
+
+        var order = SyncGraph.ResolveExecutionOrder(edges);
+
+        Assert.Equal(["A->B", "B->A"], order);
+    }
 }

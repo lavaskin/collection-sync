@@ -76,7 +76,7 @@ public sealed class CompiledRemapRule
 
             foreach (var tgtTok in _targetTokens)
             {
-                var candidate = src.Regex.Replace(cleanedInput, tgtTok);
+                var candidate = src.Regex.Replace(cleanedInput, _ => tgtTok);
                 if (byNorm.TryGetValue(candidate, out var matched) && matched != originalInput)
                     return matched;
             }
@@ -164,7 +164,7 @@ public sealed class CompiledRemapRule
 
                 foreach (var tgtTok in _targetTokens)
                 {
-                    var replaced = src.Regex.Replace(text, tgtTok);
+                    var replaced = src.Regex.Replace(text, _ => tgtTok);
                     if (byNorm.TryGetValue(replaced, out var matched) && matched != originalSelected)
                         return matched;
 

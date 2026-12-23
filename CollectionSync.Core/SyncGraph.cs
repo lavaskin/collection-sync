@@ -44,4 +44,74 @@ public static class SyncGraph
 
         return orderedPairs;
     }
+
+    /// <summary>
+    /// Orders all enabled pairs so upstream pairs run before downstream ones (e.g. A -> B before B -> C),
+    /// preserving original list order among independent pairs and falling back gracefully on cycles.
+    /// </summary>
+    public static List<T> ResolveExecutionOrder<T>(IReadOnlyList<SyncEdge<T>> enabledEdges)
+    {
+        var count = enabledEdges.Count;
+        var ordered = new List<T>(count);
+        if (count == 0)
+            return ordered;
+
+        var inDegree = new int[count];
+        var dependents = new List<int>[count];
+        for (var i = 0; i < count; i++)
+            dependents[i] = [];
+
+        for (var i = 0; i < count; i++)
+        {
+            var upstream = enabledEdges[i];
+            if (upstream.SourceId == Guid.Empty || upstream.TargetId == Guid.Empty || upstream.SourceId == upstream.TargetId)
+                continue;
+
+            for (var j = 0; j < count; j++)
+            {
+                if (i == j)
+                    continue;
+                var downstream = enabledEdges[j];
+                if (downstream.SourceId == upstream.TargetId)
+                {
+                    dependents[i].Add(j);
+                    inDegree[j]++;
+                }
+            }
+        }
+
+        var emitted = new bool[count];
+        var ready = new PriorityQueue<int, int>();
+        for (var i = 0; i < count; i++)
+        {
+            if (inDegree[i] == 0)
+                ready.Enqueue(i, i);
+        }
+
+        while (ready.Count > 0)
+        {
+            var idx = ready.Dequeue();
+            if (emitted[idx])
+                continue;
+
+            emitted[idx] = true;
+            ordered.Add(enabledEdges[idx].Pair);
+
+            foreach (var next in dependents[idx])
+            {
+                inDegree[next]--;
+                if (inDegree[next] == 0 && !emitted[next])
+                    ready.Enqueue(next, next);
+            }
+        }
+
+        // Append any remaining cycle members in original order.
+        for (var i = 0; i < count; i++)
+        {
+            if (!emitted[i])
+                ordered.Add(enabledEdges[i].Pair);
+        }
+
+        return ordered;
+    }
 }

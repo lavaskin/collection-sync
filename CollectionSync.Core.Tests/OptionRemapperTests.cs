@@ -205,4 +205,27 @@ public sealed class OptionRemapperTests
                 Assert.NotEmpty(compiled);
         }
     }
+
+    [Fact]
+    public void TargetTokenContainingDollarSign_IsReplacedLiterally()
+    {
+        var rule = new RemapRule
+        {
+            Name = "Dollar literal",
+            SourceTokens = ["Alpha"],
+            TargetTokens = ["$&/$1"],
+        };
+        var groups = new Dictionary<string, ModGroupDefinition>
+        {
+            ["Variant"] = new(["Alpha Style", "$&/$1 Style"], IsSingle: true),
+        };
+        var src = new Dictionary<string, List<string>>
+        {
+            ["Variant"] = ["Alpha Style"],
+        };
+
+        var result = OptionRemapper.ComputeOverrides("TestMod", groups, src, [rule], sourceEnabled: true);
+
+        Assert.Equal(["$&/$1 Style"], result.Overrides["Variant"]);
+    }
 }

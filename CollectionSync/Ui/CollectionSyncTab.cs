@@ -65,6 +65,7 @@ internal sealed class CollectionSyncTab
 
         if (removeIdx is { } idx)
         {
+            ClearDraftsForPair(_config.SyncPairs[idx]);
             _config.SyncPairs.RemoveAt(idx);
             dirty = true;
         }
@@ -246,15 +247,27 @@ internal sealed class CollectionSyncTab
             if (ImGui.SmallButton("Remove Rule"))
                 removeRuleIdx = r;
 
-            dirty |= DrawCsvInput(rule, "src", "Source tokens", "e.g. bibo+, bibo", rule.SourceTokens, v => rule.SourceTokens = v, 512);
-            ImGui.SameLine();
-            dirty |= DrawCsvInput(rule, "tgt", "Target tokens", "e.g. yab, yet another body", rule.TargetTokens, v => rule.TargetTokens = v, 512);
+            if (ImGui.BeginTable("##ruleFields", 2, ImGuiTableFlags.SizingStretchSame))
+            {
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                dirty |= DrawCsvInput(rule, "src", "Source tokens", "e.g. bibo+, bibo", rule.SourceTokens, v => rule.SourceTokens = v, 512);
+                ImGui.TableNextColumn();
+                dirty |= DrawCsvInput(rule, "tgt", "Target tokens", "e.g. yab, yet another body", rule.TargetTokens, v => rule.TargetTokens = v, 512);
 
-            dirty |= DrawCsvInput(rule, "inc", "Only groups containing", "optional, comma-separated", rule.GroupIncludeKeywords, v => rule.GroupIncludeKeywords = v, 512);
-            ImGui.SameLine();
-            dirty |= DrawCsvInput(rule, "exc", "Skip groups containing", "optional, comma-separated", rule.GroupExcludeKeywords, v => rule.GroupExcludeKeywords = v, 1024);
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                dirty |= DrawCsvInput(rule, "inc", "Only groups containing", "optional, comma-separated", rule.GroupIncludeKeywords, v => rule.GroupIncludeKeywords = v, 512);
+                ImGui.TableNextColumn();
+                dirty |= DrawCsvInput(rule, "exc", "Skip groups containing", "optional, comma-separated", rule.GroupExcludeKeywords, v => rule.GroupExcludeKeywords = v, 1024);
 
-            dirty |= DrawCsvInput(rule, "qual", "Preserved qualifiers", "optional, e.g. yiggle, buff", rule.PreservedQualifiers, v => rule.PreservedQualifiers = v, 512);
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                dirty |= DrawCsvInput(rule, "qual", "Preserved qualifiers", "optional, e.g. yiggle, buff", rule.PreservedQualifiers, v => rule.PreservedQualifiers = v, 512);
+                ImGui.TableNextColumn();
+
+                ImGui.EndTable();
+            }
 
             var sib = rule.MatchSiblingGroups;
             if (ImGui.Checkbox("Match Sibling Groups", ref sib))
@@ -310,8 +323,9 @@ internal sealed class CollectionSyncTab
         var key = (rule, fieldKey);
         var text = _csvDrafts.TryGetValue(key, out var draft) ? draft : JoinCsv(currentValues);
 
-        ImGui.SetNextItemWidth(260);
-        var edited = ImGui.InputTextWithHint(label, hint, ref text, maxLength);
+        ImGui.TextUnformatted(label);
+        ImGui.SetNextItemWidth(-1);
+        var edited = ImGui.InputTextWithHint($"##{fieldKey}", hint, ref text, maxLength);
         if (edited)
         {
             _csvDrafts[key] = text;
@@ -322,6 +336,12 @@ internal sealed class CollectionSyncTab
             _csvDrafts.Remove(key);
 
         return edited;
+    }
+
+    private void ClearDraftsForPair(SyncPairConfig pair)
+    {
+        foreach (var rule in pair.CustomRules)
+            ClearDraftsForRule(rule);
     }
 
     private void ClearDraftsForRule(RemapRule rule)

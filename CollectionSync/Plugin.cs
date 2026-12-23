@@ -1,3 +1,4 @@
+using CollectionSync.Core;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -63,8 +64,13 @@ public sealed class Plugin : IDalamudPlugin
         switch (arg)
         {
             case "sync":
+                var enabledEdges = _config.SyncPairs
+                    .Where(p => p.Enabled)
+                    .Select(p => new SyncEdge<SyncPairConfig>(p, p.SourceCollectionId, p.TargetCollectionId))
+                    .ToList();
+                var orderedPairs = SyncGraph.ResolveExecutionOrder(enabledEdges);
                 var totalUpdated = 0;
-                foreach (var pair in _config.SyncPairs.Where(p => p.Enabled))
+                foreach (var pair in orderedPairs)
                     totalUpdated += _syncService.SyncPair(pair, dryRun: false).UpdatedMods;
                 ChatGui.Print($"[CollectionSync] Synced {totalUpdated} mod(s).");
                 break;
