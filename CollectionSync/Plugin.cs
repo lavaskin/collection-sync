@@ -1,3 +1,4 @@
+using CollectionSync.Core;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -31,10 +32,12 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         _config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        if (_config.MigrateIfNeeded())
+            SaveConfig();
 
         _penumbra        = new PenumbraBridge(PluginInterface, Log);
         _glamourer       = new GlamourerBridge(PluginInterface, Log);
-        _syncService     = new CollectionSyncService(_config, _penumbra, Framework, Log, _activity);
+        _syncService     = new CollectionSyncService(_config, _penumbra, Framework, _activity);
         _switcherService = new CollectionSwitcherService(_config, _penumbra, _glamourer, ObjectTable, ClientState, Framework, Log, _activity);
         _mainWindow      = new MainWindow(_config, SaveConfig, _penumbra, _glamourer, _syncService, _switcherService, _activity);
 
@@ -61,8 +64,13 @@ public sealed class Plugin : IDalamudPlugin
         switch (arg)
         {
             case "sync":
+                var enabledEdges = _config.SyncPairs
+                    .Where(p => p.Enabled)
+                    .Select(p => new SyncEdge<SyncPairConfig>(p, p.SourceCollectionId, p.TargetCollectionId))
+                    .ToList();
+                var orderedPairs = SyncGraph.ResolveExecutionOrder(enabledEdges);
                 var totalUpdated = 0;
-                foreach (var pair in _config.SyncPairs.Where(p => p.Enabled))
+                foreach (var pair in orderedPairs)
                     totalUpdated += _syncService.SyncPair(pair, dryRun: false).UpdatedMods;
                 ChatGui.Print($"[CollectionSync] Synced {totalUpdated} mod(s).");
                 break;

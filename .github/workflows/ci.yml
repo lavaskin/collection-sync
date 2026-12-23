@@ -37,12 +37,13 @@ jobs:
         id: restore
         run: dotnet restore --locked-mode
 
+      - name: Test
+        run: dotnet test --no-restore -c Release
+
       - name: Build
-        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: dotnet build --no-restore -c Release
 
       - name: Upload the plugin
-        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: CollectionSync

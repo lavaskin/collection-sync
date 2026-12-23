@@ -69,6 +69,10 @@ jobs:
         if: steps.plan.outputs.action == 'release'
         run: dotnet restore --locked-mode
 
+      - name: Test
+        if: steps.plan.outputs.action == 'release'
+        run: dotnet test --no-restore -c Release
+
       - name: Build
         if: steps.plan.outputs.action == 'release'
         run: dotnet build --no-restore -c Release

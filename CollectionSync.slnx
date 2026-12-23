@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="CollectionSync/CollectionSync.csproj" />
+  <Project Path="CollectionSync.Core/CollectionSync.Core.csproj" />
+  <Project Path="CollectionSync.Core.Tests/CollectionSync.Core.Tests.csproj" />
 </Solution>

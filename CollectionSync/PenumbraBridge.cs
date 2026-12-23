@@ -1,15 +1,10 @@
+using CollectionSync.Core;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Penumbra.Api.Enums;
 using Penumbra.Api.IpcSubscribers;
 
 namespace CollectionSync;
-
-public readonly record struct ModSettingSnapshot(
-    bool Enabled,
-    int Priority,
-    Dictionary<string, List<string>> Settings,
-    bool Inherited);
 
 public sealed class PenumbraBridge : IDisposable
 {
