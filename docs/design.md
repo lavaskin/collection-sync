@@ -32,3 +32,11 @@ Guidelines for Collection Sync's Dalamud ImGui interface (`CollectionSync/MainWi
 
 - Use `ExternalListsPanel` (`CollectionSync/Ui/SearchableCombo.cs`) for Penumbra collections, Glamourer designs, and mods.
 - Size popups explicitly between the combo trigger width and the DPI-scaled maximum width with a pinned filter input and scrollable child list so popups never overshoot-and-shrink on open or resize while typing, and show a hover tooltip whenever an item label clips past the popup width.
+
+## Visual Verification (UI Preview)
+
+`CollectionSync.UiPreview` renders the real `MainWindow.cs` and `CollectionSync/Ui/` source files headlessly on Linux via [`lavaskin/dalamud-ui-preview`](https://github.com/lavaskin/dalamud-ui-preview) (cloned as a sibling directory by default, or pointed to via `DALAMUD_UI_PREVIEW_DIR` / `-p:DalamudUiPreviewDir=...`).
+
+- Run `dotnet run --project CollectionSync.UiPreview -- --out /tmp/csync-preview` after UI edits and verify exit code `0` (zero ImGui assertions).
+- Visually inspect the rendered PNGs across default width (`promo-sync`, `promo-switcher`), minimum `600x400` width (`sync-narrow`, `switcher-narrow`), empty/error states (`sync-empty`, `ipc-unavailable`), expanded custom rules (`sync-custom-rules`), and `activity-log`.
+- Regenerate `docs/images/collection-sync.png` and `docs/images/auto-switcher.png` from `promo-sync` and `promo-switcher` when visible UI changes affect the README screenshots.
