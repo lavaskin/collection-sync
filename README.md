@@ -40,6 +40,8 @@ A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV th
 
 ### Collection Sync
 
+![Collection Sync tab](docs/images/collection-sync.png)
+
 1. **Use Penumbra inheritance (recommended):** in Penumbra (**Collections → Inheritance**), make your Target collection inherit from your Source collection. Mods that don't need remapping stay cleanly **Inherited**, and only mods with remapped options get overrides in Target.
 2. **Add a Sync Pair:** open `/csync` → **Collection Sync**, pick your Source and Target collections, and choose a built-in preset:
    - **Mirror Only:** keeps Enabled, Priority, and Options identical without remapping.
@@ -53,6 +55,8 @@ A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FINAL FANTASY XIV th
 > **Tip if you use Glamourer Mod Associations:** if a Glamourer design pins an option group you're trying to remap (for example, a chest or body size), Glamourer's temporary mod setting will override your Penumbra collection whenever you apply that design. Remove that specific option group from the design's Mod Association in Glamourer so your active Penumbra collection controls it instead.
 
 ### Auto-Switcher
+
+![Auto-Switcher tab](docs/images/auto-switcher.png)
 
 Rules are checked in order whenever your Glamourer state changes, you log in, or you change zones:
 
@@ -71,7 +75,13 @@ dotnet test -c Release
 dotnet build -c Release
 ```
 
-The build needs Dalamud's assemblies (found automatically from XIVLauncher / XIVLauncher.Core, or via `DALAMUD_HOME`). See [docs/releasing.md](docs/releasing.md) for how releases work.
+The build needs Dalamud's assemblies (found automatically from XIVLauncher / XIVLauncher.Core, or via `DALAMUD_HOME`). On Linux, you can also render the UI headlessly to PNG screenshots with [`lavaskin/dalamud-ui-preview`](https://github.com/lavaskin/dalamud-ui-preview) cloned beside this repository (or via `DALAMUD_UI_PREVIEW_DIR`):
+
+```sh
+dotnet run --project CollectionSync.UiPreview -- --out /tmp/csync-preview
+```
+
+See [docs/releasing.md](docs/releasing.md) for how releases work.
 
 ## License
 

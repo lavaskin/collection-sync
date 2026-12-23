@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <DalamudUiPreviewDir Condition="'$(DalamudUiPreviewDir)' == '' and '$(DALAMUD_UI_PREVIEW_DIR)' != ''">$(DALAMUD_UI_PREVIEW_DIR)</DalamudUiPreviewDir>
+    <DalamudUiPreviewDir Condition="'$(DalamudUiPreviewDir)' == ''">../../dalamud-ui-preview</DalamudUiPreviewDir>
+  </PropertyGroup>
+
+  <Import Project="$(DalamudUiPreviewDir)/PreviewProject.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(DalamudHome)/Newtonsoft.Json.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CollectionSync.Core/CollectionSync.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../CollectionSync/Configuration.cs" LinkBase="CollectionSync" />
+    <Compile Include="../CollectionSync/ActivityLog.cs" LinkBase="CollectionSync" />
+    <Compile Include="../CollectionSync/MainWindow.cs" LinkBase="CollectionSync" />
+    <Compile Include="../CollectionSync/Ui/**/*.cs" LinkBase="CollectionSync/Ui" />
+  </ItemGroup>
+
+</Project>
