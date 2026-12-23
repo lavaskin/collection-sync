@@ -5,8 +5,8 @@
     <Version>0.1.0</Version>
     <Author>lavaskin</Author>
     <Name>Collection Sync</Name>
-    <Punchline>Sync Penumbra body-size collections and auto-switch collections per Glamourer design or race.</Punchline>
-    <Description>Automatically keeps Penumbra chest-size variant collections (such as Rue Large and Rue Medium) in sync, and switches your Penumbra collection based on your active Glamourer design or character race.</Description>
+    <Punchline>Sync Penumbra collections with customizable option remapping, and auto-switch collections by Glamourer design or race.</Punchline>
+    <Description>Keeps Penumbra variant collections in sync live with customizable option-remapping rules (body types, sizes, races, or pure mirroring), and automatically switches your active Penumbra collection based on your Glamourer design or character race.</Description>
     <RepoUrl>https://github.com/lavaskin/collection-sync</RepoUrl>
     <Tags>penumbra;glamourer;collections;sync</Tags>
     <AcceptsFeedback>false</AcceptsFeedback>
@@ -17,6 +17,10 @@
   <ItemGroup>
     <PackageReference Include="Penumbra.Api" Version="5.19.2" />
     <PackageReference Include="Glamourer.Api" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CollectionSync.Core\CollectionSync.Core.csproj" />
   </ItemGroup>
 
 </Project>

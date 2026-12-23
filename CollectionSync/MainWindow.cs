@@ -1,4 +1,5 @@
 using System.Numerics;
+using CollectionSync.Core;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 
@@ -19,11 +20,13 @@ public sealed class MainWindow : Window
     private readonly CollectionSwitcherService _switcherService;
     private readonly ActivityLog               _activity;
 
-    private List<(Guid Id, string Name)> _collections = [];
-    private List<GlamourerDesignEntry>   _designs     = [];
-    private DateTime                     _lastRefreshUtc = DateTime.MinValue;
-    private string                       _designSearch = string.Empty;
-    private string                       _collectionSearch = string.Empty;
+    private List<(Guid Id, string Name)>     _collections      = [];
+    private List<GlamourerDesignEntry>       _designs          = [];
+    private List<(string Dir, string Name)>  _mods             = [];
+    private DateTime                         _lastRefreshUtc   = DateTime.MinValue;
+    private string                           _designSearch     = string.Empty;
+    private string                           _collectionSearch = string.Empty;
+    private string                           _modSearch        = string.Empty;
 
     public MainWindow(
         Configuration config,
@@ -43,11 +46,11 @@ public sealed class MainWindow : Window
         _switcherService = switcherService;
         _activity        = activity;
 
-        Size = new Vector2(760, 560);
+        Size = new Vector2(820, 600);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(560, 380),
+            MinimumSize = new Vector2(600, 400),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
         };
     }
@@ -64,6 +67,10 @@ public sealed class MainWindow : Window
         _collections = _penumbra.GetCollections()
             .Select(kvp => (kvp.Key, kvp.Value))
             .OrderBy(c => c.Value, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _mods = _penumbra.GetModList()
+            .Select(kvp => (kvp.Key, kvp.Value))
+            .OrderBy(m => m.Value, StringComparer.OrdinalIgnoreCase)
             .ToList();
         _designs = _glamourer.GetDesigns();
         _switcherService.InvalidateDesignCache();
@@ -83,7 +90,7 @@ public sealed class MainWindow : Window
                 ImGui.EndTabItem();
             }
 
-            if (ImGui.BeginTabItem("Collection Sync (Large / Medium)"))
+            if (ImGui.BeginTabItem("Collection Sync"))
             {
                 DrawCollectionSyncTab();
                 ImGui.EndTabItem();
@@ -152,7 +159,7 @@ public sealed class MainWindow : Window
             dirty = true;
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Ignore Hairstyle, Hair Color, Highlights, Face Paint, and Lipstick when matching a Glamourer Design rule.\nRecommended so changing your hair does not break your race design match.");
+            ImGui.SetTooltip("Ignore Hairstyle, Hair Color, Highlights, Face Paint, and Lipstick when matching a Glamourer Design rule.\nRecommended so changing your hair does not break your design match.");
 
         var redraw = _config.RedrawOnCollectionSwitch;
         if (ImGui.Checkbox("Redraw Self on Switch", ref redraw))
@@ -183,7 +190,6 @@ public sealed class MainWindow : Window
         ImGui.Separator();
         ImGui.Spacing();
 
-        // Section A: Design Rules
         ImGui.TextUnformatted("Design Rules (checked first, top to bottom)");
         ImGui.SameLine();
         if (ImGui.SmallButton("+ Add Design Rule"))
@@ -198,7 +204,6 @@ public sealed class MainWindow : Window
         ImGui.Separator();
         ImGui.Spacing();
 
-        // Section B: Race / Subrace Rules
         ImGui.TextUnformatted("Race / Subrace Rules (fallback if no Design Rule matches)");
         ImGui.SameLine();
         if (ImGui.SmallButton("+ Add Race Rule"))
@@ -225,11 +230,11 @@ public sealed class MainWindow : Window
         if (!ImGui.BeginTable("##DesignRulesTable", 5, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
             return false;
 
-        ImGui.TableSetupColumn("On",         ImGuiTableColumnFlags.WidthFixed, 28);
-        ImGui.TableSetupColumn("Order",      ImGuiTableColumnFlags.WidthFixed, 54);
-        ImGui.TableSetupColumn("Glamourer Design", ImGuiTableColumnFlags.WidthStretch, 1.3f);
+        ImGui.TableSetupColumn("On",                  ImGuiTableColumnFlags.WidthFixed, 28);
+        ImGui.TableSetupColumn("Order",               ImGuiTableColumnFlags.WidthFixed, 54);
+        ImGui.TableSetupColumn("Glamourer Design",    ImGuiTableColumnFlags.WidthStretch, 1.3f);
         ImGui.TableSetupColumn("Penumbra Collection", ImGuiTableColumnFlags.WidthStretch, 1.0f);
-        ImGui.TableSetupColumn("##Del",      ImGuiTableColumnFlags.WidthFixed, 28);
+        ImGui.TableSetupColumn("##Del",               ImGuiTableColumnFlags.WidthFixed, 28);
         ImGui.TableHeadersRow();
 
         int? removeIdx = null;
@@ -310,19 +315,19 @@ public sealed class MainWindow : Window
         var dirty = false;
         if (_config.RaceRules.Count == 0)
         {
-            ImGui.TextColored(MutedColor, "  No race rules yet. Example: Au Ra (All) -> Rue (Medium), Miqo'te (All) -> Rue.");
+            ImGui.TextColored(MutedColor, "  No race rules yet. Example: Au Ra (All) -> Au Ra Collection, Miqo'te (All) -> Main Collection.");
             return false;
         }
 
         if (!ImGui.BeginTable("##RaceRulesTable", 6, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
             return false;
 
-        ImGui.TableSetupColumn("On",         ImGuiTableColumnFlags.WidthFixed, 28);
-        ImGui.TableSetupColumn("Order",      ImGuiTableColumnFlags.WidthFixed, 54);
-        ImGui.TableSetupColumn("Race / Subrace", ImGuiTableColumnFlags.WidthStretch, 1.1f);
-        ImGui.TableSetupColumn("Gender",     ImGuiTableColumnFlags.WidthFixed, 82);
+        ImGui.TableSetupColumn("On",                  ImGuiTableColumnFlags.WidthFixed, 28);
+        ImGui.TableSetupColumn("Order",               ImGuiTableColumnFlags.WidthFixed, 54);
+        ImGui.TableSetupColumn("Race / Subrace",      ImGuiTableColumnFlags.WidthStretch, 1.1f);
+        ImGui.TableSetupColumn("Gender",              ImGuiTableColumnFlags.WidthFixed, 82);
         ImGui.TableSetupColumn("Penumbra Collection", ImGuiTableColumnFlags.WidthStretch, 1.0f);
-        ImGui.TableSetupColumn("##Del",      ImGuiTableColumnFlags.WidthFixed, 28);
+        ImGui.TableSetupColumn("##Del",               ImGuiTableColumnFlags.WidthFixed, 28);
         ImGui.TableHeadersRow();
 
         int? removeIdx = null;
@@ -417,8 +422,8 @@ public sealed class MainWindow : Window
     private void DrawCollectionSyncTab()
     {
         ImGui.Spacing();
-        ImGui.TextColored(MutedColor, "Tip: Make your Target collection (e.g. Rue (Medium)) inherit from Source (e.g. Rue) in Penumbra.");
-        ImGui.TextColored(MutedColor, "Mods without chest-size options stay Inherited automatically; chest mods are kept in sync live.");
+        ImGui.TextColored(MutedColor, "Tip: Make your Target collection inherit from Source in Penumbra so unmodified mods stay Inherited automatically.");
+        ImGui.TextColored(MutedColor, "Pick a built-in remap preset (body type, size, race, or mirror) or customize stackable option-remapping rules.");
         ImGui.Spacing();
 
         var dirty = false;
@@ -446,7 +451,7 @@ public sealed class MainWindow : Window
             }
 
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(185);
+            ImGui.SetNextItemWidth(170);
             var srcId = pair.SourceCollectionId;
             var srcName = pair.SourceCollectionName;
             if (DrawCollectionCombo("##src", ref srcId, ref srcName, allowNone: false, placeholder: "Source collection..."))
@@ -460,7 +465,7 @@ public sealed class MainWindow : Window
             ImGui.TextUnformatted("->");
             ImGui.SameLine();
 
-            ImGui.SetNextItemWidth(185);
+            ImGui.SetNextItemWidth(170);
             var tgtId = pair.TargetCollectionId;
             var tgtName = pair.TargetCollectionName;
             if (DrawCollectionCombo("##tgt", ref tgtId, ref tgtName, allowNone: false, placeholder: "Target collection..."))
@@ -471,12 +476,36 @@ public sealed class MainWindow : Window
             }
 
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(145);
-            var mode = (int)pair.SizeMode;
-            if (ImGui.Combo("##mode", ref mode, "Large -> Medium\0Medium -> Large\0Large -> Small\0Mirror Only\0"))
+            ImGui.SetNextItemWidth(185);
+            if (ImGui.BeginCombo("##preset", RemapPresets.DisplayName(pair.Preset)))
             {
-                pair.SizeMode = (ChestSizeMode)mode;
-                dirty = true;
+                foreach (var choice in RemapPresets.AllChoices)
+                {
+                    var selected = choice == pair.Preset;
+                    if (ImGui.Selectable(RemapPresets.DisplayName(choice), selected))
+                    {
+                        if (choice == RemapPreset.Custom && pair.CustomRules.Count == 0 && pair.Preset != RemapPreset.MirrorOnly)
+                            pair.CustomRules = RemapPresets.CreateRules(pair.Preset);
+                        pair.Preset = choice;
+                        dirty = true;
+                    }
+                    if (selected)
+                        ImGui.SetItemDefaultFocus();
+                }
+                ImGui.EndCombo();
+            }
+
+            if (pair.Preset is not RemapPreset.Custom and not RemapPreset.MirrorOnly)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Customize"))
+                {
+                    pair.CustomRules = RemapPresets.CreateRules(pair.Preset);
+                    pair.Preset = RemapPreset.Custom;
+                    dirty = true;
+                }
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Copy this preset's rules into Custom Rules so you can edit aliases, add filters, or stack extra rules.");
             }
 
             ImGui.SameLine();
@@ -484,29 +513,29 @@ public sealed class MainWindow : Window
                 removeIdx = i;
 
             var autoSync = pair.AutoSyncOnChange;
-            if (ImGui.Checkbox("Auto-Sync Live on Penumbra Changes", ref autoSync))
+            if (ImGui.Checkbox("Auto-Sync Live", ref autoSync))
             {
                 pair.AutoSyncOnChange = autoSync;
                 dirty = true;
             }
 
             ImGui.SameLine();
-            var autoSize = pair.AutoSizeNewMods;
-            if (ImGui.Checkbox("Auto-Size New Mods", ref autoSize))
+            var autoRemap = pair.AutoRemapNewMods;
+            if (ImGui.Checkbox("Auto-Remap New Mods", ref autoRemap))
             {
-                pair.AutoSizeNewMods = autoSize;
+                pair.AutoRemapNewMods = autoRemap;
                 dirty = true;
             }
 
             ImGui.SameLine();
-            var forceSize = pair.ForceSizeOnSync;
-            if (ImGui.Checkbox("Force Size", ref forceSize))
+            var forceRemap = pair.ForceRemapOnSync;
+            if (ImGui.Checkbox("Overwrite Manual Choices", ref forceRemap))
             {
-                pair.ForceSizeOnSync = forceSize;
+                pair.ForceRemapOnSync = forceRemap;
                 dirty = true;
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("When unchecked, any manual non-Large chest size you pick in Target is preserved during sync.");
+                ImGui.SetTooltip("When unchecked, any manual non-source option you pick in Target is preserved during sync.");
 
             var canRun = pair.SourceCollectionId != Guid.Empty
                 && pair.TargetCollectionId != Guid.Empty
@@ -520,6 +549,11 @@ public sealed class MainWindow : Window
                 _syncService.SyncPair(pair, dryRun: true);
             ImGui.EndDisabled();
 
+            if (pair.Preset == RemapPreset.Custom)
+                dirty |= DrawCustomRulesEditor(pair);
+
+            dirty |= DrawPairScopeAndIgnores(pair);
+
             ImGui.PopID();
         }
 
@@ -529,24 +563,289 @@ public sealed class MainWindow : Window
             dirty = true;
         }
 
+        if (_syncService.LastReport is { } report)
+            dirty |= DrawSyncReport(report);
+
         if (dirty)
             _saveConfig();
+    }
 
-        if (_syncService.LastReport is { } report)
+    private bool DrawCustomRulesEditor(SyncPairConfig pair)
+    {
+        var dirty = false;
+        if (!ImGui.TreeNode($"Custom Remap Rules ({pair.CustomRules.Count})###rules"))
+            return false;
+
+        if (ImGui.SmallButton("+ Add Rule"))
         {
-            ImGui.Spacing();
-            ImGui.Separator();
-            ImGui.TextUnformatted($"Last Sync / Preview: {report.UpdatedMods} updated, {report.SkippedMods} unchanged, {report.Warnings.Count} warning(s)");
-
-            if (ImGui.BeginChild("##SyncReportBox", new Vector2(0, 0), true))
-            {
-                foreach (var w in report.Warnings)
-                    ImGui.TextColored(YellowColor, $"[WARN] {w}");
-                foreach (var d in report.Details)
-                    ImGui.TextUnformatted(d);
-            }
-            ImGui.EndChild();
+            pair.CustomRules.Add(new RemapRule { Name = $"Rule {pair.CustomRules.Count + 1}" });
+            dirty = true;
         }
+
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(190);
+        if (ImGui.BeginCombo("##appendPreset", "Append from preset..."))
+        {
+            foreach (var choice in RemapPresets.AllChoices)
+            {
+                if (choice is RemapPreset.MirrorOnly or RemapPreset.Custom)
+                    continue;
+                if (ImGui.Selectable(RemapPresets.DisplayName(choice)))
+                {
+                    pair.CustomRules.AddRange(RemapPresets.CreateRules(choice));
+                    dirty = true;
+                }
+            }
+            ImGui.EndCombo();
+        }
+
+        int? removeRuleIdx = null;
+        for (var r = 0; r < pair.CustomRules.Count; r++)
+        {
+            var rule = pair.CustomRules[r];
+            ImGui.PushID($"rule_{r}");
+            ImGui.Separator();
+
+            var rEn = rule.Enabled;
+            if (ImGui.Checkbox("##ren", ref rEn))
+            {
+                rule.Enabled = rEn;
+                dirty = true;
+            }
+
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(180);
+            var rName = rule.Name;
+            if (ImGui.InputTextWithHint("##rname", "Rule name", ref rName, 128))
+            {
+                rule.Name = rName;
+                dirty = true;
+            }
+
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Remove Rule"))
+                removeRuleIdx = r;
+
+            var srcCsv = JoinCsv(rule.SourceTokens);
+            ImGui.SetNextItemWidth(260);
+            if (ImGui.InputTextWithHint("Source tokens", "e.g. bibo+, bibo", ref srcCsv, 512))
+            {
+                rule.SourceTokens = SplitCsv(srcCsv);
+                dirty = true;
+            }
+            ImGui.SameLine();
+            var tgtCsv = JoinCsv(rule.TargetTokens);
+            ImGui.SetNextItemWidth(260);
+            if (ImGui.InputTextWithHint("Target tokens", "e.g. yab, yet another body", ref tgtCsv, 512))
+            {
+                rule.TargetTokens = SplitCsv(tgtCsv);
+                dirty = true;
+            }
+
+            var incCsv = JoinCsv(rule.GroupIncludeKeywords);
+            ImGui.SetNextItemWidth(260);
+            if (ImGui.InputTextWithHint("Only groups containing", "optional, comma-separated", ref incCsv, 512))
+            {
+                rule.GroupIncludeKeywords = SplitCsv(incCsv);
+                dirty = true;
+            }
+            ImGui.SameLine();
+            var excCsv = JoinCsv(rule.GroupExcludeKeywords);
+            ImGui.SetNextItemWidth(260);
+            if (ImGui.InputTextWithHint("Skip groups containing", "optional, comma-separated", ref excCsv, 1024))
+            {
+                rule.GroupExcludeKeywords = SplitCsv(excCsv);
+                dirty = true;
+            }
+
+            var qualCsv = JoinCsv(rule.PreservedQualifiers);
+            ImGui.SetNextItemWidth(260);
+            if (ImGui.InputTextWithHint("Preserved qualifiers", "optional, e.g. yiggle, buff", ref qualCsv, 512))
+            {
+                rule.PreservedQualifiers = SplitCsv(qualCsv);
+                dirty = true;
+            }
+
+            var sib = rule.MatchSiblingGroups;
+            if (ImGui.Checkbox("Match Sibling Groups", ref sib))
+            {
+                rule.MatchSiblingGroups = sib;
+                dirty = true;
+            }
+            ImGui.SameLine();
+            var comp = rule.AllowCompoundFallback;
+            if (ImGui.Checkbox("Compound Fallback", ref comp))
+            {
+                rule.AllowCompoundFallback = comp;
+                dirty = true;
+            }
+            ImGui.SameLine();
+            var skipComb = rule.SkipCombinedSizeTokens;
+            if (ImGui.Checkbox("Skip S/M/L Combined", ref skipComb))
+            {
+                rule.SkipCombinedSizeTokens = skipComb;
+                dirty = true;
+            }
+            ImGui.SameLine();
+            var warn = rule.WarnOnUnmatchedSource;
+            if (ImGui.Checkbox("Warn Unmatched", ref warn))
+            {
+                rule.WarnOnUnmatchedSource = warn;
+                dirty = true;
+            }
+
+            ImGui.PopID();
+        }
+
+        if (removeRuleIdx is { } ri)
+        {
+            pair.CustomRules.RemoveAt(ri);
+            dirty = true;
+        }
+
+        ImGui.TreePop();
+        return dirty;
+    }
+
+    private bool DrawPairScopeAndIgnores(SyncPairConfig pair)
+    {
+        var dirty = false;
+        if (!ImGui.TreeNode($"Scope & Ignored Mods ({pair.IgnoredMods.Count} ignored)###scope"))
+            return false;
+
+        var syncEn = pair.SyncEnabled;
+        if (ImGui.Checkbox("Sync Enabled", ref syncEn))
+        {
+            pair.SyncEnabled = syncEn;
+            dirty = true;
+        }
+        ImGui.SameLine();
+        var syncPrio = pair.SyncPriority;
+        if (ImGui.Checkbox("Sync Priority", ref syncPrio))
+        {
+            pair.SyncPriority = syncPrio;
+            dirty = true;
+        }
+        ImGui.SameLine();
+        var syncOpts = pair.SyncOptions;
+        if (ImGui.Checkbox("Sync Options", ref syncOpts))
+        {
+            pair.SyncOptions = syncOpts;
+            dirty = true;
+        }
+
+        ImGui.SetNextItemWidth(320);
+        if (DrawAddIgnoredModCombo("##addIgnore", pair))
+            dirty = true;
+
+        int? removeModIdx = null;
+        for (var m = 0; m < pair.IgnoredMods.Count; m++)
+        {
+            ImGui.PushID($"ign_{m}");
+            if (ImGui.SmallButton("X"))
+                removeModIdx = m;
+            ImGui.SameLine();
+            ImGui.TextUnformatted(pair.IgnoredMods[m]);
+            ImGui.PopID();
+        }
+
+        if (removeModIdx is { } mi)
+        {
+            pair.IgnoredMods.RemoveAt(mi);
+            dirty = true;
+        }
+
+        ImGui.TreePop();
+        return dirty;
+    }
+
+    private bool DrawAddIgnoredModCombo(string label, SyncPairConfig pair)
+    {
+        var changed = false;
+        if (!ImGui.BeginCombo(label, "+ Add ignored mod..."))
+            return false;
+
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##modFilter", "Filter mods...", ref _modSearch, 128);
+        ImGui.Separator();
+
+        var existing = new HashSet<string>(pair.IgnoredMods, StringComparer.OrdinalIgnoreCase);
+        foreach (var (dir, name) in _mods)
+        {
+            if (existing.Contains(dir))
+                continue;
+
+            if (_modSearch.Length > 0
+                && !name.Contains(_modSearch, StringComparison.OrdinalIgnoreCase)
+                && !dir.Contains(_modSearch, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var display = string.Equals(dir, name, StringComparison.Ordinal) ? name : $"{name} ({dir})";
+            if (ImGui.Selectable($"{display}###{dir}"))
+            {
+                pair.IgnoredMods.Add(dir);
+                changed = true;
+                _modSearch = string.Empty;
+            }
+        }
+
+        ImGui.EndCombo();
+        return changed;
+    }
+
+    private bool DrawSyncReport(SyncReport report)
+    {
+        var dirty = false;
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextUnformatted($"Last Sync / Preview ({report.SourceCollectionName} -> {report.TargetCollectionName}): {report.UpdatedMods} updated, {report.SkippedMods} unchanged, {report.Warnings.Count} warning(s)");
+
+        var matchingPair = _config.SyncPairs.FirstOrDefault(p =>
+            p.SourceCollectionId == report.SourceCollectionId
+            && p.TargetCollectionId == report.TargetCollectionId);
+
+        if (ImGui.BeginChild("##SyncReportBox", new Vector2(0, 0), true))
+        {
+            for (var i = 0; i < report.Warnings.Count; i++)
+            {
+                var w = report.Warnings[i];
+                ImGui.PushID($"warn_{i}");
+                if (matchingPair is not null && !string.IsNullOrEmpty(w.ModDir)
+                    && !matchingPair.IgnoredMods.Contains(w.ModDir, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (ImGui.SmallButton("Ignore"))
+                    {
+                        matchingPair.IgnoredMods.Add(w.ModDir);
+                        dirty = true;
+                    }
+                    ImGui.SameLine();
+                }
+
+                ImGui.TextColored(YellowColor, $"[WARN] {w.Message}");
+                ImGui.PopID();
+            }
+
+            for (var i = 0; i < report.Details.Count; i++)
+            {
+                var d = report.Details[i];
+                ImGui.PushID($"det_{i}");
+                if (matchingPair is not null && !string.IsNullOrEmpty(d.ModDir)
+                    && !matchingPair.IgnoredMods.Contains(d.ModDir, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (ImGui.SmallButton("Ignore"))
+                    {
+                        matchingPair.IgnoredMods.Add(d.ModDir);
+                        dirty = true;
+                    }
+                    ImGui.SameLine();
+                }
+
+                ImGui.TextUnformatted(d.Summary);
+                ImGui.PopID();
+            }
+        }
+        ImGui.EndChild();
+        return dirty;
     }
 
     private void DrawActivityLogTab()
@@ -663,4 +962,12 @@ public sealed class MainWindow : Window
         ImGui.EndCombo();
         return changed;
     }
+
+    private static string JoinCsv(IReadOnlyList<string> values)
+        => string.Join(", ", values);
+
+    private static List<string> SplitCsv(string csv)
+        => csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(s => s.Length > 0)
+            .ToList();
 }

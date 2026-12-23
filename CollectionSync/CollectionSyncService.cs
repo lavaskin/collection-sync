@@ -1,13 +1,20 @@
+using CollectionSync.Core;
 using Dalamud.Plugin.Services;
 using Penumbra.Api.Enums;
 
 namespace CollectionSync;
 
+public sealed record SyncModDetail(string ModDir, string Summary);
+
 public sealed record SyncReport(
+    Guid SourceCollectionId,
+    Guid TargetCollectionId,
+    string SourceCollectionName,
+    string TargetCollectionName,
     int UpdatedMods,
     int SkippedMods,
-    List<string> Details,
-    List<string> Warnings);
+    List<SyncModDetail> Details,
+    List<RemapWarning> Warnings);
 
 public sealed class CollectionSyncService : IDisposable
 {
@@ -18,7 +25,7 @@ public sealed class CollectionSyncService : IDisposable
     private readonly ActivityLog    _activity;
 
     private readonly object _queueLock = new();
-    private readonly Dictionary<Guid, HashSet<string>?> _pendingByTarget = []; // null set => full sync for target
+    private readonly Dictionary<Guid, HashSet<string>?> _pendingBySource = []; // null set => full sync from source
     private DateTime _pendingUntilUtc = DateTime.MinValue;
     private bool _isApplying;
 
@@ -31,11 +38,11 @@ public sealed class CollectionSyncService : IDisposable
         IPluginLog log,
         ActivityLog activity)
     {
-        _config   = config;
-        _penumbra = penumbra;
+        _config    = config;
+        _penumbra  = penumbra;
         _framework = framework;
-        _log      = log;
-        _activity = activity;
+        _log       = log;
+        _activity  = activity;
 
         _penumbra.OnModSettingChanged += OnPenumbraModSettingChanged;
         _framework.Update             += OnFrameworkUpdate;
@@ -49,31 +56,31 @@ public sealed class CollectionSyncService : IDisposable
         if (type is ModSettingChange.TemporaryMod or ModSettingChange.TemporarySetting or ModSettingChange.Edited)
             return;
 
-        var matchingPairs = _config.SyncPairs
-            .Where(p => p.Enabled && p.AutoSyncOnChange && p.SourceCollectionId == collectionId && p.TargetCollectionId != Guid.Empty && p.TargetCollectionId != p.SourceCollectionId)
-            .ToList();
+        var hasMatchingSource = _config.SyncPairs.Any(p =>
+            p.Enabled
+            && p.AutoSyncOnChange
+            && p.SourceCollectionId == collectionId
+            && p.TargetCollectionId != Guid.Empty
+            && p.TargetCollectionId != p.SourceCollectionId);
 
-        if (matchingPairs.Count == 0)
+        if (!hasMatchingSource)
             return;
 
         var needsFull = type is ModSettingChange.MultiEnableState or ModSettingChange.MultiInheritance || string.IsNullOrEmpty(modDir);
 
         lock (_queueLock)
         {
-            foreach (var pair in matchingPairs)
+            if (needsFull)
             {
-                if (needsFull)
-                {
-                    _pendingByTarget[pair.TargetCollectionId] = null;
-                }
-                else if (!_pendingByTarget.TryGetValue(pair.TargetCollectionId, out var set))
-                {
-                    _pendingByTarget[pair.TargetCollectionId] = new HashSet<string>(StringComparer.Ordinal) { modDir };
-                }
-                else if (set is not null)
-                {
-                    set.Add(modDir);
-                }
+                _pendingBySource[collectionId] = null;
+            }
+            else if (!_pendingBySource.TryGetValue(collectionId, out var set))
+            {
+                _pendingBySource[collectionId] = new HashSet<string>(StringComparer.Ordinal) { modDir };
+            }
+            else if (set is not null)
+            {
+                set.Add(modDir);
             }
 
             _pendingUntilUtc = DateTime.UtcNow.AddMilliseconds(250);
@@ -85,26 +92,34 @@ public sealed class CollectionSyncService : IDisposable
         Dictionary<Guid, HashSet<string>?>? batch = null;
         lock (_queueLock)
         {
-            if (_pendingByTarget.Count == 0 || DateTime.UtcNow < _pendingUntilUtc)
+            if (_pendingBySource.Count == 0 || DateTime.UtcNow < _pendingUntilUtc)
                 return;
 
-            batch = new Dictionary<Guid, HashSet<string>?>(_pendingByTarget);
-            _pendingByTarget.Clear();
+            batch = new Dictionary<Guid, HashSet<string>?>(_pendingBySource);
+            _pendingBySource.Clear();
         }
 
-        foreach (var (targetId, modSet) in batch)
+        var enabledEdges = new List<SyncEdge>();
+        for (var i = 0; i < _config.SyncPairs.Count; i++)
         {
-            var pair = _config.SyncPairs.FirstOrDefault(p => p.Enabled && p.TargetCollectionId == targetId);
-            if (pair is null)
-                continue;
+            var p = _config.SyncPairs[i];
+            if (p.Enabled && p.AutoSyncOnChange && p.SourceCollectionId != Guid.Empty && p.TargetCollectionId != Guid.Empty)
+                enabledEdges.Add(new SyncEdge(i, p.SourceCollectionId, p.TargetCollectionId));
+        }
 
-            if (modSet is null)
+        foreach (var (sourceId, modSet) in batch)
+        {
+            var downstreamIndices = SyncGraph.ResolveDownstreamPairs(sourceId, enabledEdges);
+            foreach (var pairIdx in downstreamIndices)
             {
-                SyncPair(pair, dryRun: false);
-            }
-            else
-            {
-                SyncMods(pair, modSet, dryRun: false);
+                if (pairIdx < 0 || pairIdx >= _config.SyncPairs.Count)
+                    continue;
+
+                var pair = _config.SyncPairs[pairIdx];
+                if (modSet is null)
+                    SyncPair(pair, dryRun: false);
+                else
+                    SyncMods(pair, modSet, dryRun: false);
             }
         }
     }
@@ -112,17 +127,46 @@ public sealed class CollectionSyncService : IDisposable
     public SyncReport SyncPair(SyncPairConfig pair, bool dryRun)
     {
         if (pair.SourceCollectionId == Guid.Empty || pair.TargetCollectionId == Guid.Empty)
-            return new SyncReport(0, 0, [], ["Select both a Source and Target collection first."]);
+        {
+            return new SyncReport(
+                pair.SourceCollectionId,
+                pair.TargetCollectionId,
+                pair.SourceCollectionName,
+                pair.TargetCollectionName,
+                0,
+                0,
+                [],
+                [new RemapWarning(string.Empty, string.Empty, "Select both a Source and Target collection first.")]);
+        }
 
         if (pair.SourceCollectionId == pair.TargetCollectionId)
-            return new SyncReport(0, 0, [], ["Source and Target collections must be different."]);
+        {
+            return new SyncReport(
+                pair.SourceCollectionId,
+                pair.TargetCollectionId,
+                pair.SourceCollectionName,
+                pair.TargetCollectionName,
+                0,
+                0,
+                [],
+                [new RemapWarning(string.Empty, string.Empty, "Source and Target collections must be different.")]);
+        }
 
         var srcAll = _penumbra.GetAllModSettings(pair.SourceCollectionId, ignoreInheritance: false);
         var tgtOwn = _penumbra.GetAllModSettings(pair.TargetCollectionId, ignoreInheritance: true);
         if (srcAll is null || tgtOwn is null)
-            return new SyncReport(0, 0, [], ["Could not query Penumbra collections. Make sure Penumbra is loaded."]);
+        {
+            return new SyncReport(
+                pair.SourceCollectionId,
+                pair.TargetCollectionId,
+                pair.SourceCollectionName,
+                pair.TargetCollectionName,
+                0,
+                0,
+                [],
+                [new RemapWarning(string.Empty, string.Empty, "Could not query Penumbra collections. Make sure Penumbra is loaded.")]);
+        }
 
-        // Only inspect mods that are set directly in Source (!Inherited) OR already overridden in Target.
         var candidateMods = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (modDir, snap) in srcAll)
         {
@@ -140,12 +184,13 @@ public sealed class CollectionSyncService : IDisposable
 
     public SyncReport SyncMods(SyncPairConfig pair, IEnumerable<string> modDirs, bool dryRun)
     {
-        var details = new List<string>();
-        var warnings = new List<string>();
+        var details = new List<SyncModDetail>();
+        var warnings = new List<RemapWarning>();
         var updated = 0;
         var skipped = 0;
 
         var ignored = new HashSet<string>(pair.IgnoredMods, StringComparer.OrdinalIgnoreCase);
+        var rules = pair.GetEffectiveRules();
 
         _isApplying = true;
         try
@@ -158,7 +203,7 @@ public sealed class CollectionSyncService : IDisposable
                     continue;
                 }
 
-                var modChanged = SyncSingleMod(pair, modDir, dryRun, details, warnings);
+                var modChanged = SyncSingleMod(pair, rules, modDir, dryRun, details, warnings);
                 if (modChanged)
                     updated++;
                 else
@@ -175,34 +220,41 @@ public sealed class CollectionSyncService : IDisposable
             var tag = dryRun ? "Sync Preview" : "Sync";
             _activity.Add(tag, $"{pair.SourceCollectionName} -> {pair.TargetCollectionName}: {updated} mod(s) {(dryRun ? "would update" : "updated")}, {warnings.Count} warning(s).");
             foreach (var w in warnings)
-                _activity.Add(tag, w, isWarning: true);
+                _activity.Add(tag, w.Message, isWarning: true);
         }
 
-        return new SyncReport(updated, skipped, details, warnings);
+        return new SyncReport(
+            pair.SourceCollectionId,
+            pair.TargetCollectionId,
+            pair.SourceCollectionName,
+            pair.TargetCollectionName,
+            updated,
+            skipped,
+            details,
+            warnings);
     }
 
     private bool SyncSingleMod(
         SyncPairConfig pair,
+        IReadOnlyList<RemapRule> rules,
         string modDir,
         bool dryRun,
-        List<string> details,
-        List<string> warnings)
+        List<SyncModDetail> details,
+        List<RemapWarning> warnings)
     {
         var srcEffective = _penumbra.GetCurrentModSettings(pair.SourceCollectionId, modDir, ignoreInheritance: false);
         var srcOwn       = _penumbra.GetCurrentModSettings(pair.SourceCollectionId, modDir, ignoreInheritance: true);
         var tgtOwn       = _penumbra.GetCurrentModSettings(pair.TargetCollectionId, modDir, ignoreInheritance: true);
         var tgtEffective = _penumbra.GetCurrentModSettings(pair.TargetCollectionId, modDir, ignoreInheritance: false);
 
-        // If mod is inherited from Base Mods (or unset) in Source AND not overridden in Target, nothing to do.
         if (srcOwn is null && tgtOwn is null)
             return false;
 
-        // If mod is completely unset in Source, disable any lingering override in Target.
         if (srcEffective is null)
         {
-            if (tgtOwn is { Enabled: true })
+            if (pair.SyncEnabled && tgtOwn is { Enabled: true })
             {
-                details.Add($"{modDir}: Enabled True -> False (unset in source)");
+                details.Add(new SyncModDetail(modDir, $"{modDir}: Enabled True -> False (unset in source)"));
                 if (!dryRun)
                     _penumbra.TrySetMod(pair.TargetCollectionId, modDir, false);
                 return true;
@@ -212,65 +264,74 @@ public sealed class CollectionSyncService : IDisposable
         }
 
         var src = srcEffective.Value;
-        var available = _penumbra.GetAvailableModSettings(modDir);
-        if (available is null)
+        var rawAvailable = _penumbra.GetAvailableModSettings(modDir);
+        if (rawAvailable is null)
             return false;
 
-        var computeSizes = pair.AutoSizeNewMods || tgtOwn is not null;
-        var (sizeOverrides, modWarnings) = computeSizes
-            ? SizeMatcher.ComputeSizeOverrides(modDir, available, src.Settings, pair.SizeMode, src.Enabled)
-            : (new Dictionary<string, List<string>>(), new List<string>());
+        var available = new Dictionary<string, ModGroupDefinition>(rawAvailable.Count, StringComparer.Ordinal);
+        foreach (var (gName, (opts, gType)) in rawAvailable)
+            available[gName] = new ModGroupDefinition(opts, gType is GroupType.Single);
 
-        warnings.AddRange(modWarnings);
+        var computeRemap = pair.SyncOptions && (pair.AutoRemapNewMods || tgtOwn is not null);
+        var remapResult = computeRemap
+            ? OptionRemapper.ComputeOverrides(modDir, available, src.Settings, rules, src.Enabled)
+            : new RemapResult(new Dictionary<string, List<string>>(), []);
+
+        var remapOverrides = remapResult.Overrides;
+        warnings.AddRange(remapResult.Warnings);
 
         var targetInheritsSourceValue = tgtOwn is null && tgtEffective is { Inherited: true }
             && tgtEffective.Value.Enabled == src.Enabled
             && tgtEffective.Value.Priority == src.Priority
             && SettingsDictEqual(tgtEffective.Value.Settings, src.Settings);
 
-        // If Target has no own override yet:
         if (tgtOwn is null)
         {
-            // No size remap needed and Target already inherits Source's exact settings -> keep inherited!
-            if (sizeOverrides.Count == 0 && targetInheritsSourceValue)
+            if (remapOverrides.Count == 0 && targetInheritsSourceValue)
                 return false;
 
-            // Mod is disabled in Source and not overridden in Target -> no need to create an override.
             if (!src.Enabled)
                 return false;
 
             var modChanges = new List<string>();
             if (!targetInheritsSourceValue)
             {
-                modChanges.Add($"Enabled -> {src.Enabled}");
-                if (src.Priority != 0)
-                    modChanges.Add($"Priority -> {src.Priority}");
-                if (!dryRun)
+                if (pair.SyncEnabled)
                 {
-                    _penumbra.TrySetMod(pair.TargetCollectionId, modDir, src.Enabled);
-                    _penumbra.TrySetModPriority(pair.TargetCollectionId, modDir, src.Priority);
+                    modChanges.Add($"Enabled -> {src.Enabled}");
+                    if (!dryRun)
+                        _penumbra.TrySetMod(pair.TargetCollectionId, modDir, src.Enabled);
                 }
 
-                foreach (var (groupName, _) in available)
+                if (pair.SyncPriority)
                 {
-                    var desired = sizeOverrides.TryGetValue(groupName, out var sz)
-                        ? sz
-                        : src.Settings.TryGetValue(groupName, out var sOpt) ? sOpt : [];
-                    if (sizeOverrides.ContainsKey(groupName))
-                    {
-                        var srcOpts = src.Settings.TryGetValue(groupName, out var so) ? so : [];
-                        modChanges.Add($"{groupName}: {FormatList(srcOpts)} -> {FormatList(desired)}");
-                    }
-
+                    if (src.Priority != 0)
+                        modChanges.Add($"Priority -> {src.Priority}");
                     if (!dryRun)
-                        _penumbra.TrySetModSettings(pair.TargetCollectionId, modDir, groupName, desired);
+                        _penumbra.TrySetModPriority(pair.TargetCollectionId, modDir, src.Priority);
+                }
+
+                if (pair.SyncOptions)
+                {
+                    foreach (var (groupName, _) in available)
+                    {
+                        var desired = remapOverrides.TryGetValue(groupName, out var remapped)
+                            ? remapped
+                            : src.Settings.TryGetValue(groupName, out var sOpt) ? sOpt : [];
+                        if (remapOverrides.ContainsKey(groupName))
+                        {
+                            var srcOpts = src.Settings.TryGetValue(groupName, out var so) ? so : [];
+                            modChanges.Add($"{groupName}: {FormatList(srcOpts)} -> {FormatList(desired)}");
+                        }
+
+                        if (!dryRun)
+                            _penumbra.TrySetModSettings(pair.TargetCollectionId, modDir, groupName, desired);
+                    }
                 }
             }
-            else
+            else if (pair.SyncOptions)
             {
-                // Target inherits Source: Penumbra's FixInheritance automatically clones Enabled, Priority, and all other groups
-                // when we call TrySetModSettings on just the chest-size group(s).
-                foreach (var (groupName, desired) in sizeOverrides)
+                foreach (var (groupName, desired) in remapOverrides)
                 {
                     var srcOpts = src.Settings.TryGetValue(groupName, out var so) ? so : [];
                     modChanges.Add($"{groupName}: {FormatList(srcOpts)} -> {FormatList(desired)}");
@@ -281,67 +342,68 @@ public sealed class CollectionSyncService : IDisposable
 
             if (modChanges.Count > 0)
             {
-                details.Add($"[NEW] {modDir}: {string.Join("; ", modChanges)}");
+                details.Add(new SyncModDetail(modDir, $"[NEW] {modDir}: {string.Join("; ", modChanges)}"));
                 return true;
             }
 
             return false;
         }
 
-        // Target ALREADY has its own override: sync Enabled, Priority, non-size groups, and size groups (respecting manual picks).
         var tgt = tgtOwn.Value;
         var changes = new List<string>();
 
-        if (tgt.Enabled != src.Enabled)
+        if (pair.SyncEnabled && tgt.Enabled != src.Enabled)
         {
             changes.Add($"Enabled: {tgt.Enabled} -> {src.Enabled}");
             if (!dryRun)
                 _penumbra.TrySetMod(pair.TargetCollectionId, modDir, src.Enabled);
         }
 
-        if (tgt.Priority != src.Priority)
+        if (pair.SyncPriority && tgt.Priority != src.Priority)
         {
             changes.Add($"Priority: {tgt.Priority} -> {src.Priority}");
             if (!dryRun)
                 _penumbra.TrySetModPriority(pair.TargetCollectionId, modDir, src.Priority);
         }
 
-        foreach (var (groupName, _) in available)
+        if (pair.SyncOptions)
         {
-            var srcOpts = src.Settings.TryGetValue(groupName, out var s) ? s : [];
-            var tgtOpts = tgt.Settings.TryGetValue(groupName, out var t) ? t : [];
-
-            if (sizeOverrides.TryGetValue(groupName, out var desiredSize))
+            foreach (var (groupName, _) in available)
             {
-                // Preserve user's manual non-source-size choice in Target unless ForceSizeOnSync is enabled.
-                var hasManualNonSourceChoice = !pair.ForceSizeOnSync
-                    && !OptionListEqual(tgtOpts, srcOpts)
-                    && !SizeMatcher.HasSourceSizeToken(tgtOpts, pair.SizeMode);
+                var srcOpts = src.Settings.TryGetValue(groupName, out var s) ? s : [];
+                var tgtOpts = tgt.Settings.TryGetValue(groupName, out var t) ? t : [];
 
-                if (hasManualNonSourceChoice)
-                    continue;
-
-                if (!OptionListEqual(tgtOpts, desiredSize))
+                if (remapOverrides.TryGetValue(groupName, out var desiredRemap))
                 {
-                    changes.Add($"{groupName}: {FormatList(tgtOpts)} -> {FormatList(desiredSize)}");
-                    if (!dryRun)
-                        _penumbra.TrySetModSettings(pair.TargetCollectionId, modDir, groupName, desiredSize);
+                    var hasManualNonSourceChoice = !pair.ForceRemapOnSync
+                        && !OptionListEqual(tgtOpts, srcOpts)
+                        && !OptionRemapper.MatchesAnySourceRule(tgtOpts, groupName, rules);
+
+                    if (hasManualNonSourceChoice)
+                        continue;
+
+                    if (!OptionListEqual(tgtOpts, desiredRemap))
+                    {
+                        changes.Add($"{groupName}: {FormatList(tgtOpts)} -> {FormatList(desiredRemap)}");
+                        if (!dryRun)
+                            _penumbra.TrySetModSettings(pair.TargetCollectionId, modDir, groupName, desiredRemap);
+                    }
                 }
-            }
-            else
-            {
-                if (!OptionListEqual(tgtOpts, srcOpts))
+                else
                 {
-                    changes.Add($"{groupName}: {FormatList(tgtOpts)} -> {FormatList(srcOpts)}");
-                    if (!dryRun)
-                        _penumbra.TrySetModSettings(pair.TargetCollectionId, modDir, groupName, srcOpts);
+                    if (!OptionListEqual(tgtOpts, srcOpts))
+                    {
+                        changes.Add($"{groupName}: {FormatList(tgtOpts)} -> {FormatList(srcOpts)}");
+                        if (!dryRun)
+                            _penumbra.TrySetModSettings(pair.TargetCollectionId, modDir, groupName, srcOpts);
+                    }
                 }
             }
         }
 
         if (changes.Count > 0)
         {
-            details.Add($"[SYNC] {modDir}: {string.Join("; ", changes)}");
+            details.Add(new SyncModDetail(modDir, $"[SYNC] {modDir}: {string.Join("; ", changes)}"));
             return true;
         }
 
@@ -378,8 +440,8 @@ public sealed class CollectionSyncService : IDisposable
         if (opts.Count == 0)
             return "[]";
         if (opts.Count == 1)
-            return SizeMatcher.Clean(opts[0]);
-        return "[" + string.Join(", ", opts.Select(SizeMatcher.Clean)) + "]";
+            return OptionRemapper.Clean(opts[0]);
+        return "[" + string.Join(", ", opts.Select(OptionRemapper.Clean)) + "]";
     }
 
     public void Dispose()

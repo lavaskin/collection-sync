@@ -31,6 +31,8 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         _config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        if (_config.MigrateIfNeeded())
+            SaveConfig();
 
         _penumbra        = new PenumbraBridge(PluginInterface, Log);
         _glamourer       = new GlamourerBridge(PluginInterface, Log);
