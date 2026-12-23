@@ -1,6 +1,8 @@
 using System.Numerics;
 using CollectionSync.Ui;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
 using Dalamud.Interface.Windowing;
 
 namespace CollectionSync;
@@ -74,6 +76,7 @@ public sealed class MainWindow : Window
         var penumbraOk  = _lists.IsPenumbraAvailable;
         var glamourerOk = _lists.IsGlamourerAvailable;
 
+        ImGui.AlignTextToFramePadding();
         ImGui.TextColored(penumbraOk ? UiPalette.Green : UiPalette.Red, penumbraOk ? "Penumbra: OK" : "Penumbra: Unavailable");
         ImGui.SameLine();
         ImGui.TextDisabled("|");
@@ -81,11 +84,11 @@ public sealed class MainWindow : Window
         ImGui.TextColored(glamourerOk ? UiPalette.Green : UiPalette.Red, glamourerOk ? "Glamourer: OK" : "Glamourer: Unavailable");
         ImGui.SameLine();
 
-        const float buttonWidth = 115f;
+        var buttonWidth = ImGuiComponents.GetIconButtonWithTextWidth(FontAwesomeIcon.Redo, "Refresh Lists");
         var avail = ImGui.GetContentRegionAvail().X;
         if (avail > buttonWidth)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + avail - buttonWidth);
-        if (ImGui.SmallButton("Refresh Lists"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Redo, "Refresh Lists"))
             _lists.Refresh(force: true);
     }
 }
