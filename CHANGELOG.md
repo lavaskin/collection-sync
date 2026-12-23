@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 
 - Plugin icon for Dalamud's installer.
@@ -32,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-switches Penumbra collections based on your active Glamourer design or character race.
 - Adds `/csync` (and `/collectionsync`) to open the window, `/csync sync` to sync enabled pairs, and `/csync check` to evaluate switching rules.
 
-[Unreleased]: https://github.com/lavaskin/collection-sync/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/lavaskin/collection-sync/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/lavaskin/collection-sync/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/collection-sync/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lavaskin/collection-sync/releases/tag/v0.1.0

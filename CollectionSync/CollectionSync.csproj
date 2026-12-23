@@ -2,7 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
   <PropertyGroup>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Author>lavaskin</Author>
     <Name>Collection Sync</Name>
     <Punchline>Sync Penumbra collections with customizable option remapping, and auto-switch collections by Glamourer design or race.</Punchline>
