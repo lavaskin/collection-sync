@@ -5,10 +5,12 @@ namespace CollectionSync.Ui;
 
 internal static class UiPalette
 {
-    public static readonly Vector4 Green  = new(0.45f, 0.90f, 0.50f, 1.0f);
-    public static readonly Vector4 Yellow = new(0.95f, 0.80f, 0.35f, 1.0f);
-    public static readonly Vector4 Red    = new(0.95f, 0.40f, 0.40f, 1.0f);
-    public static readonly Vector4 Muted  = new(0.68f, 0.68f, 0.72f, 1.0f);
+    public static readonly Vector4 Green        = new(0.45f, 0.90f, 0.50f, 1.0f);
+    public static readonly Vector4 Yellow       = new(0.95f, 0.80f, 0.35f, 1.0f);
+    public static readonly Vector4 Red          = new(0.95f, 0.40f, 0.40f, 1.0f);
+    public static readonly Vector4 Muted        = new(0.68f, 0.68f, 0.72f, 1.0f);
+    public static readonly Vector4 DangerHover  = new(0.75f, 0.22f, 0.22f, 0.85f);
+    public static readonly Vector4 DangerActive = new(0.88f, 0.25f, 0.25f, 1.00f);
 }
 
 internal sealed class ExternalListsPanel
@@ -154,7 +156,7 @@ internal sealed class ExternalListsPanel
 
         return DrawSearchableCombo(
             label,
-            "+ Add ignored mod...",
+            "Add ignored mod...",
             "##modFilter",
             "Filter mods...",
             ref _modSearch,

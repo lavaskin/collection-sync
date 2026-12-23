@@ -1,6 +1,8 @@
 using System.Numerics;
 using CollectionSync.Core;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
 
 namespace CollectionSync.Ui;
 
@@ -35,7 +37,7 @@ internal sealed class CollectionSyncTab
         ImGui.Spacing();
 
         var dirty = false;
-        if (ImGui.Button("+ Add Sync Pair"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Plus, "Add Sync Pair"))
         {
             _config.SyncPairs.Add(new SyncPairConfig());
             dirty = true;
@@ -101,7 +103,7 @@ internal sealed class CollectionSyncTab
         }
 
         ImGui.SameLine();
-        ImGui.TextUnformatted("->");
+        UiIcons.InlineIcon(FontAwesomeIcon.ArrowRight);
         ImGui.SameLine();
 
         ImGui.SetNextItemWidth(170);
@@ -148,7 +150,7 @@ internal sealed class CollectionSyncTab
         }
 
         ImGui.SameLine();
-        if (ImGui.SmallButton("X"))
+        if (UiIcons.TrashButton("##delPair", "Delete sync pair"))
             removeRequested = true;
 
         var autoSync = pair.AutoSyncOnChange;
@@ -181,7 +183,7 @@ internal sealed class CollectionSyncTab
             && pair.SourceCollectionId != pair.TargetCollectionId;
 
         ImGui.BeginDisabled(!canRun);
-        if (ImGui.Button("Sync All Now"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, "Sync All Now"))
             _syncService.SyncPair(pair, dryRun: false);
         ImGui.SameLine();
         if (ImGui.Button("Dry Run Preview"))
@@ -197,7 +199,7 @@ internal sealed class CollectionSyncTab
         if (!ImGui.TreeNode($"Custom Remap Rules ({pair.CustomRules.Count})###rules"))
             return false;
 
-        if (ImGui.SmallButton("+ Add Rule"))
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Plus, "Add Rule"))
         {
             pair.CustomRules.Add(new RemapRule { Name = $"Rule {pair.CustomRules.Count + 1}" });
             dirty = true;
@@ -244,7 +246,7 @@ internal sealed class CollectionSyncTab
             }
 
             ImGui.SameLine();
-            if (ImGui.SmallButton("Remove Rule"))
+            if (UiIcons.TrashButton("##delRule", "Remove rule"))
                 removeRuleIdx = r;
 
             if (ImGui.BeginTable("##ruleFields", 2, ImGuiTableFlags.SizingStretchSame))
@@ -385,9 +387,10 @@ internal sealed class CollectionSyncTab
         for (var m = 0; m < pair.IgnoredMods.Count; m++)
         {
             ImGui.PushID($"ign_{m}");
-            if (ImGui.SmallButton("X"))
+            if (UiIcons.IconButton("##delIgn", FontAwesomeIcon.Times, "Remove from ignored"))
                 removeModIdx = m;
             ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(pair.IgnoredMods[m]);
             ImGui.PopID();
         }
