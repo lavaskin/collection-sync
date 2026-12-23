@@ -1,1 +1,31 @@
-[]
+[
+  {
+    "Author": "lavaskin",
+    "Name": "Collection Sync",
+    "InternalName": "CollectionSync",
+    "AssemblyVersion": "0.1.0.0",
+    "Description": "Automatically keeps Penumbra chest-size variant collections (such as Rue Large and Rue Medium) in sync, and switches your Penumbra collection based on your active Glamourer design or character race.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/lavaskin/collection-sync",
+    "Tags": [
+      "penumbra",
+      "glamourer",
+      "collections",
+      "sync"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Sync Penumbra body-size collections and auto-switch collections per Glamourer design or race.",
+    "AcceptsFeedback": false,
+    "DownloadLinkInstall": "https://github.com/lavaskin/collection-sync/releases/download/v0.1.0/CollectionSync.zip",
+    "DownloadLinkUpdate": "https://github.com/lavaskin/collection-sync/releases/download/v0.1.0/CollectionSync.zip",
+    "DownloadLinkTesting": "https://github.com/lavaskin/collection-sync/releases/download/v0.1.0/CollectionSync.zip",
+    "Changelog": "### Added\n\n- Syncs Penumbra body-size variant collections automatically.\n- Auto-switches Penumbra collections based on your active Glamourer design or character race.\n- Adds `/csync` (and `/collectionsync`) to open the window, `/csync sync` to sync enabled pairs, and `/csync check` to evaluate switching rules.",
+    "LastUpdate": "1798007621",
+    "IsHide": false,
+    "IsTestingExclusive": false
+  }
+]
