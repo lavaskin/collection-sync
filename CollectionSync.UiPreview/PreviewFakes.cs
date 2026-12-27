@@ -2,8 +2,6 @@ using CollectionSync.Core;
 
 namespace CollectionSync;
 
-public readonly record struct GlamourerDesignEntry(Guid Id, string DisplayName, string FullPath);
-
 public sealed record SyncModDetail(string ModDir, string Summary);
 
 public sealed record SyncReport(

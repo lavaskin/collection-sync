@@ -15,6 +15,8 @@ var desAuRa   = Guid.Parse("b2000000-0000-0000-0000-000000000003");
 var desLight  = Guid.Parse("b2000000-0000-0000-0000-000000000004");
 var desBird   = Guid.Parse("b2000000-0000-0000-0000-000000000005");
 var desBeach  = Guid.Parse("b2000000-0000-0000-0000-000000000006");
+var desDup1   = Guid.Parse("b2000000-0000-0000-0000-000000000007");
+var desDup2   = Guid.Parse("b2000000-0000-0000-0000-000000000008");
 
 Dictionary<Guid, string> SampleCollections() => new()
 {
@@ -66,11 +68,11 @@ SyncReport SampleSyncReport() => new(
 ActivityLog SampleActivityLog()
 {
     var log = new ActivityLog();
-    log.Add("Switcher", "Evaluated rules: matched Design 'Raiding / Sage Raid' -> Your Character set to 'Raid Minimal'.");
+    log.Add("Switcher", "Switched Your Character collection 'Main (Miqo'te Large)' -> 'Raid Minimal' (Design: Sage Raid).");
     log.Add("Sync", "Live sync (Main (Miqo'te Large) -> Casual (Miqo'te Medium)): updated Moonlit Knit Sweater (Top Size 'Large' -> 'Medium').");
     log.Add("Sync", "Live sync (Main (Miqo'te Large) -> Au Ra Variant): updated Starlight Explorer Tunic (Race 'Miqo'te' -> 'Au Ra').");
     log.Add("Sync", "Velvet Evening Dress: no 'Medium' option matched 'Large' in group 'Chest'.", isWarning: true);
-    log.Add("Switcher", "Evaluated rules: matched Race 'Miqo'te - Seeker of the Sun (Female)' -> Your Character set to 'Main (Miqo'te Large)'.");
+    log.Add("Switcher", "Switched Your Character collection 'Raid Minimal' -> 'Main (Miqo'te Large)' (Race: Miqo'te - Seeker of the Sun (Female)).");
     return log;
 }
 
@@ -206,7 +208,8 @@ MainWindow CreateMainWindow(
     SyncReport? report = null,
     SwitcherStatus? switcherStatus = null,
     ActivityLog? log = null,
-    Dictionary<int, RuleLookalikes>? lookalikes = null)
+    Dictionary<int, RuleLookalikes>? lookalikes = null,
+    List<GlamourerDesignEntry>? designs = null)
 {
     var penumbra = new PenumbraBridge(
         penumbraAvailable,
@@ -214,10 +217,10 @@ MainWindow CreateMainWindow(
         penumbraAvailable ? SampleMods() : []);
     var glamourer = new GlamourerBridge(
         glamourerAvailable,
-        glamourerAvailable ? SampleDesigns() : []);
+        glamourerAvailable ? (designs ?? SampleDesigns()) : []);
     var syncService = new CollectionSyncService(report);
     var switcherService = new CollectionSwitcherService(
-        switcherStatus ?? new SwitcherStatus(7, 1, "Design 'Raiding / Sage Raid'", "Raid Minimal"),
+        switcherStatus ?? new SwitcherStatus(7, 1, "Design: Sage Raid", "Raid Minimal"),
         lookalikes);
     var window = new MainWindow(
         config,
@@ -349,6 +352,48 @@ var runner = new SceneRunner()
         },
         group: "Auto-Switcher",
         notes: "Warned design rules at the minimum 600x400, with the tooltip for more than three lookalikes")
+    .AddWindow(
+        "switcher-duplicate-names",
+        () =>
+        {
+            var config = PopulatedConfig();
+            config.DesignRules.Add(new DesignCollectionRule
+            {
+                Enabled        = true,
+                DesignId       = desDup1,
+                DesignName     = "Casual",
+                CollectionId   = colMed,
+                CollectionName = "Casual (Miqo'te Medium)",
+            });
+            config.DesignRules.Add(new DesignCollectionRule
+            {
+                Enabled        = true,
+                DesignId       = desDup2,
+                DesignName     = "Casual",
+                CollectionId   = colAuRa,
+                CollectionName = "Au Ra Variant",
+            });
+            List<GlamourerDesignEntry> designs =
+            [
+                .. SampleDesigns(),
+                new(desDup1, "Casual", "Main / Casual"),
+                new(desDup2, "Casual", "Alts / Casual"),
+            ];
+            return CreateMainWindow(config, designs: designs);
+        },
+        new CaptureOptions
+        {
+            Width = 840,
+            Height = 520,
+            Frames = 8,
+            OnFrame = static (frame, input) =>
+            {
+                if (frame == 2) input.MouseDown(185, 86);
+                else if (frame == 4) input.MouseUp();
+            },
+        },
+        group: "Auto-Switcher",
+        notes: "Unique display names alongside duplicate display names disambiguated with location")
     .AddWindow(
         "activity-log",
         () => CreateMainWindow(PopulatedConfig()),

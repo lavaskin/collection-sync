@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A warning on a design rule when another Glamourer design looks the same but should use a different collection.
 
+### Changed
+
+- Glamourer designs now show their display name instead of their folder path, with the path added only when two designs share the same name.
+
 ### Fixed
 
 - Fixed design rules for outfit-only designs matching almost any character instead of only when that outfit is worn.
