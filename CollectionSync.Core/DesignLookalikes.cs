@@ -1,16 +1,22 @@
 namespace CollectionSync.Core;
 
 /// <summary>The designs the switcher can't tell apart from a rule's own design.</summary>
-/// <param name="DesignIds">The other designs, in the order they were given.</param>
-/// <param name="EarlierRuleWins">Whether a rule above this one is the one used for all of them, this rule's own design included.</param>
+/// <param name="DesignIds">The other designs that end up on the same rule as this rule's own design, in the order they were given.</param>
+/// <param name="EarlierRuleWins">Whether this rule's own design ends up on a rule above this one.</param>
+/// <param name="CaughtDesignIds">The other designs that end up on this rule although its own design is on a rule above, in the order they were given.</param>
 /// <param name="MatchedByGear">Whether gear is what's compared, rather than the character's appearance.</param>
-public sealed record RuleLookalikes(IReadOnlyList<Guid> DesignIds, bool EarlierRuleWins, bool MatchedByGear);
+public sealed record RuleLookalikes(
+    IReadOnlyList<Guid> DesignIds,
+    bool EarlierRuleWins,
+    IReadOnlyList<Guid> CaughtDesignIds,
+    bool MatchedByGear);
 
 public static class DesignLookalikes
 {
     /// <summary>
-    /// Finds, for each active design rule, the other designs that end up on the same rule as its own design
-    /// but should lead to a different collection. Rules with none are left out of the result.
+    /// Finds, for each active design rule, the other designs it matches that should lead to a different
+    /// collection, and end up on this rule or on the same one as its own design. Rules with none are left
+    /// out of the result.
     /// </summary>
     /// <param name="designIds">Every design to check, in the order lookalikes are listed.</param>
     /// <param name="looks">The looks of the designs that could be read.</param>
@@ -38,17 +44,17 @@ public static class DesignLookalikes
                 continue;
 
             var usedRule = rules.FindDesignRule(ruleLook, GetLook);
-            var lookalikes = designs
+            var matched = designs
                 .Where(d => d.Id != rule.DesignId
                     && d.IntendedCollection != rule.CollectionId
-                    // An earlier rule that picks out only one of the two designs already tells them apart.
-                    && d.UsedRule == usedRule
                     && ruleLook.Matches(d.Look, rules.IgnoreHairAndMakeup))
-                .Select(d => d.Id)
                 .ToList();
+            // A design on any other rule has already been told apart by it.
+            var lookalikes = matched.Where(d => d.UsedRule == usedRule).Select(d => d.Id).ToList();
+            var caught     = matched.Where(d => d.UsedRule == i && usedRule != i).Select(d => d.Id).ToList();
 
-            if (lookalikes.Count > 0)
-                found[i] = new RuleLookalikes(lookalikes, usedRule < i, ruleLook.IsMatchedByGear(rules.IgnoreHairAndMakeup));
+            if (lookalikes.Count > 0 || caught.Count > 0)
+                found[i] = new RuleLookalikes(lookalikes, usedRule < i, caught, ruleLook.IsMatchedByGear(rules.IgnoreHairAndMakeup));
         }
 
         return found;

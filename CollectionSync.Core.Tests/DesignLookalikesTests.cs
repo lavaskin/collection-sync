@@ -160,6 +160,40 @@ public sealed class DesignLookalikesTests
     }
 
     [Fact]
+    public void Find_EarlierRuleCatchesOnlyTheRulesOwnDesign_ReportsTheCopyLeftOnThisRule()
+    {
+        var outfit = Guid.NewGuid();
+        var rules  = Rules([new(true, outfit, Col1), new(true, DesignA, Col2)]);
+        var looks  = new Dictionary<Guid, DesignLook>
+        {
+            [outfit]  = Outfit(body: 100),
+            [DesignA] = Character(body: 100),
+            [DesignB] = Character(body: 200),
+        };
+
+        var found = DesignLookalikes.Find(rules, [outfit, DesignA, DesignB], looks, null, null);
+
+        Assert.Empty(found[1].DesignIds);
+        Assert.Equal([DesignB], found[1].CaughtDesignIds);
+        Assert.True(found[1].EarlierRuleWins);
+    }
+
+    [Fact]
+    public void Find_CopyLeftOnThisRuleThatShouldUseItsCollection_IsNotReported()
+    {
+        var outfit = Guid.NewGuid();
+        var rules  = Rules([new(true, outfit, Col1), new(true, DesignA, Col2)], fallback: Col2);
+        var looks  = new Dictionary<Guid, DesignLook>
+        {
+            [outfit]  = Outfit(body: 100),
+            [DesignA] = Character(body: 100),
+            [DesignB] = Character(body: 200),
+        };
+
+        Assert.DoesNotContain(1, DesignLookalikes.Find(rules, [outfit, DesignA, DesignB], looks, null, null).Keys);
+    }
+
+    [Fact]
     public void Find_DesignThatCouldNotBeRead_IsSkipped()
     {
         var rules = Rules([new(true, DesignA, Col1), new(true, DesignB, Col2)]);

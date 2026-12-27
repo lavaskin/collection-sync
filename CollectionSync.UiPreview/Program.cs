@@ -174,8 +174,9 @@ Configuration LookalikeConfig()
 
 Dictionary<int, RuleLookalikes> SampleLookalikes() => new()
 {
-    [0] = new([desLight], EarlierRuleWins: false, MatchedByGear: false),
-    [2] = new([desLight, desBird, desBeach, desAuRa, desRaid], EarlierRuleWins: true, MatchedByGear: true),
+    [0] = new([desLight], EarlierRuleWins: false, CaughtDesignIds: [], MatchedByGear: false),
+    [1] = new([desLight], EarlierRuleWins: true, CaughtDesignIds: [desBeach], MatchedByGear: false),
+    [2] = new([desLight, desBird, desBeach, desAuRa, desRaid], EarlierRuleWins: true, CaughtDesignIds: [], MatchedByGear: true),
 };
 
 Configuration CustomRulesConfig() => new()
@@ -314,6 +315,23 @@ var runner = new SceneRunner()
         },
         group: "Auto-Switcher",
         notes: "Warned design rules, with the tooltip for one lookalike")
+    .AddWindow(
+        "switcher-lookalikes-caught",
+        () => CreateMainWindow(LookalikeConfig(), lookalikes: SampleLookalikes()),
+        new CaptureOptions
+        {
+            Width = 840,
+            Height = 520,
+            Frames = 12,
+            OnFrame = static (frame, input) =>
+            {
+                if (frame == 2) input.MouseDown(185, 86);
+                else if (frame == 4) input.MouseUp();
+                else if (frame == 6) input.MoveMouse(503, 321);
+            },
+        },
+        group: "Auto-Switcher",
+        notes: "Tooltip for a rule that a lookalike uses although the rule's own design uses one above")
     .AddWindow(
         "switcher-lookalikes-narrow",
         () => CreateMainWindow(LookalikeConfig(), lookalikes: SampleLookalikes()),

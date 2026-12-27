@@ -216,18 +216,34 @@ internal sealed class AutoSwitcherTab
 
     private string LookalikeTooltip(RuleLookalikes lookalikes)
     {
-        var names   = DesignLookalikes.JoinNames(lookalikes.DesignIds.Select(id => _lists.DesignName(id)).ToList());
-        var applied = lookalikes.DesignIds.Count == 1 ? "either one" : "any of them";
-        var used    = lookalikes.EarlierRuleWins ? "a rule above this one" : "this rule";
-        var change  = lookalikes.MatchedByGear
-            ? "Change a piece of gear in one of them."
-            : "Change something small in one of them, like height or bust size.";
+        var sentences = new List<string>();
+        if (lookalikes.DesignIds.Count > 0)
+        {
+            var applied = lookalikes.DesignIds.Count == 1 ? "either one" : "any of them";
+            var used    = lookalikes.EarlierRuleWins ? "a rule above this one" : "this rule";
+            sentences.Add($"Looks the same as {JoinDesignNames(lookalikes.DesignIds)}, so applying {applied} uses {used}.");
+        }
+        if (lookalikes.CaughtDesignIds.Count > 0)
+        {
+            var looks   = sentences.Count == 0 ? "Looks" : "Also looks";
+            var applied = lookalikes.CaughtDesignIds.Count == 1 ? "that one" : "any of those";
+            sentences.Add($"{looks} the same as {JoinDesignNames(lookalikes.CaughtDesignIds)}, so applying {applied} uses this rule, while this rule's own design uses a rule above.");
+        }
 
-        var tooltip = $"Looks the same as {names}, so applying {applied} uses {used}. {change}";
+        // With several lookalikes, only changing the rule's own design tells it apart from all of them.
+        var toChange = lookalikes.DesignIds.Count + lookalikes.CaughtDesignIds.Count == 1 ? "one of them" : "this rule's design";
+        sentences.Add(lookalikes.MatchedByGear
+            ? $"Change a piece of gear in {toChange}."
+            : $"Change something small in {toChange}, like height or bust size.");
+
+        var tooltip = string.Join(" ", sentences);
         return _config.IgnoreHairAndMakeupInMatch
             ? $"{tooltip}\n\nHair and makeup don't count, since they're ignored in design matches."
             : tooltip;
     }
+
+    private string JoinDesignNames(IReadOnlyList<Guid> designIds)
+        => DesignLookalikes.JoinNames(designIds.Select(id => _lists.DesignName(id)).ToList());
 
     private bool DrawRaceRulesTable()
     {
