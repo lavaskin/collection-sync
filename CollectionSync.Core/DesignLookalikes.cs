@@ -65,9 +65,7 @@ public static class DesignLookalikes
                     return rule.CollectionId;
             }
 
-            return rules.FindRaceRule(look.Clan ?? currentClan, look.Gender ?? currentGender) is { } raceRule
-                ? rules.RaceRules[raceRule].CollectionId
-                : rules.FallbackCollectionId;
+            return rules.FindWithoutDesignRule(look.Clan ?? currentClan, look.Gender ?? currentGender).CollectionId;
         }
     }
 

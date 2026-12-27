@@ -46,7 +46,7 @@ public sealed class CollectionSwitcherService : IDisposable
         _framework   = framework;
         _log         = log;
         _activity    = activity;
-        _lookalikes  = new DesignLookalikeScanner(ReadDesign);
+        _lookalikes  = new DesignLookalikeScanner(ReadDesign, TimeProvider.System);
 
         _glamourer.OnActorStateChanged += OnGlamourerStateChanged;
         _clientState.Login             += OnLogin;
@@ -60,12 +60,16 @@ public sealed class CollectionSwitcherService : IDisposable
     public void InvalidateDesignCache()
         => _designCache.Clear();
 
-    /// <summary>Call each frame the design rules are shown, before <see cref="GetLookalikes"/>.</summary>
-    public void UpdateLookalikes(IReadOnlyList<GlamourerDesignEntry> designs)
-        => _lookalikes.Update(CurrentRules(), designs, LastStatus.CurrentClan, LastStatus.CurrentGender);
+    /// <summary>
+    /// The design rules' lookalikes by rule index. Call it each frame they're shown: checking every design
+    /// is spread over the calls.
+    /// </summary>
+    public IReadOnlyDictionary<int, RuleLookalikes> UpdateLookalikes(IReadOnlyList<Guid> designIds)
+        => _lookalikes.Update(CurrentRules(), designIds, LastStatus.CurrentClan, LastStatus.CurrentGender);
 
-    public RuleLookalikes? GetLookalikes(int designRuleIndex)
-        => _lookalikes.Get(designRuleIndex);
+    /// <summary>Checks for lookalikes again now, rather than when the last check is too old.</summary>
+    public void RecheckLookalikes()
+        => _lookalikes.RequestReread();
 
     public void ScheduleEvaluation(int delayMs = 200)
     {
@@ -143,22 +147,22 @@ public sealed class CollectionSwitcherService : IDisposable
             targetCollectionName = rule.CollectionName;
             matchedDescription   = $"Design: {rule.DesignName}";
         }
-        // 2. Check Race / Subrace Rules if no Design Rule matched.
-        else if (rules.FindRaceRule(clan, gender) is { } raceRuleIndex)
+        // 2. Then Race / Subrace Rules, and last the optional Fallback Collection.
+        else
         {
-            var rule = _config.RaceRules[raceRuleIndex];
-            targetCollectionId   = rule.CollectionId;
-            targetCollectionName = rule.CollectionName;
-            matchedDescription   = $"Race: {rule.RaceTarget.DisplayName().Trim()}" +
-                (rule.Gender is GenderFilter.Any ? string.Empty : $" ({rule.Gender})");
-        }
-
-        // 3. Optional Fallback Collection.
-        if (targetCollectionId == Guid.Empty && _config.FallbackCollectionId != Guid.Empty)
-        {
-            targetCollectionId   = _config.FallbackCollectionId;
-            targetCollectionName = _config.FallbackCollectionName;
-            matchedDescription   = "Fallback collection";
+            (var raceRuleIndex, targetCollectionId) = rules.FindWithoutDesignRule(clan, gender);
+            if (raceRuleIndex is { } index)
+            {
+                var rule = _config.RaceRules[index];
+                targetCollectionName = rule.CollectionName;
+                matchedDescription   = $"Race: {rule.RaceTarget.DisplayName().Trim()}" +
+                    (rule.Gender is GenderFilter.Any ? string.Empty : $" ({rule.Gender})");
+            }
+            else if (targetCollectionId != Guid.Empty)
+            {
+                targetCollectionName = _config.FallbackCollectionName;
+                matchedDescription   = "Fallback collection";
+            }
         }
 
         if (targetCollectionId == Guid.Empty)

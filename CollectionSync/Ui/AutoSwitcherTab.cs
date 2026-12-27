@@ -140,7 +140,7 @@ internal sealed class AutoSwitcherTab
         if (!ImGui.BeginTable("##DesignRulesTable", 5, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
             return false;
 
-        _switcherService.UpdateLookalikes(_lists.Designs);
+        var lookalikesByRule = _switcherService.UpdateLookalikes(_lists.DesignIds);
 
         var orderColWidth = OrderColumnWidth();
         var delColWidth = UiIcons.IconButtonWidth(FontAwesomeIcon.Trash) + 4f;
@@ -173,7 +173,7 @@ internal sealed class AutoSwitcherTab
             DrawOrderButtons(i, _config.DesignRules.Count, ref swap);
 
             ImGui.TableNextColumn();
-            var lookalikes = _switcherService.GetLookalikes(i);
+            var lookalikes = lookalikesByRule.GetValueOrDefault(i);
             ImGui.SetNextItemWidth(lookalikes is null
                 ? -1
                 : -(UiIcons.InlineIconWidth(FontAwesomeIcon.ExclamationTriangle) + ImGui.GetStyle().ItemInnerSpacing.X));
@@ -188,7 +188,7 @@ internal sealed class AutoSwitcherTab
             if (lookalikes is not null)
             {
                 ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
-                UiIcons.WarningIcon(LookalikeTooltip(lookalikes));
+                UiIcons.WarningIcon(() => LookalikeTooltip(lookalikes));
             }
 
             ImGui.TableNextColumn();
@@ -216,7 +216,7 @@ internal sealed class AutoSwitcherTab
 
     private string LookalikeTooltip(RuleLookalikes lookalikes)
     {
-        var names   = DesignLookalikes.JoinNames(lookalikes.DesignIds.Select(_lists.DesignName).ToList());
+        var names   = DesignLookalikes.JoinNames(lookalikes.DesignIds.Select(id => _lists.DesignName(id)).ToList());
         var applied = lookalikes.DesignIds.Count == 1 ? "either one" : "any of them";
         var used    = lookalikes.EarlierRuleWins ? "a rule above this one" : "this rule";
         var change  = lookalikes.MatchedByGear

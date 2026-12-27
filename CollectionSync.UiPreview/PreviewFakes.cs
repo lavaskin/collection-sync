@@ -98,12 +98,12 @@ public sealed class CollectionSwitcherService
 
     public SwitcherStatus LastStatus { get; }
 
-    public void UpdateLookalikes(IReadOnlyList<GlamourerDesignEntry> designs)
+    public IReadOnlyDictionary<int, RuleLookalikes> UpdateLookalikes(IReadOnlyList<Guid> designIds)
+        => _lookalikes;
+
+    public void RecheckLookalikes()
     {
     }
-
-    public RuleLookalikes? GetLookalikes(int designRuleIndex)
-        => _lookalikes.GetValueOrDefault(designRuleIndex);
 
     public void InvalidateDesignCache()
     {

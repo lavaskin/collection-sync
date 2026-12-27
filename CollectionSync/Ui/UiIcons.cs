@@ -38,8 +38,11 @@ internal static class UiIcons
             ImGui.TextUnformatted(icon.ToIconString());
     }
 
-    /// <summary>A yellow warning icon for a row of full-height controls, explained by a wrapped tooltip.</summary>
-    public static void WarningIcon(string tooltip)
+    /// <summary>
+    /// A yellow warning icon for a row of full-height controls, explained by a wrapped tooltip that's only
+    /// built while the icon is hovered.
+    /// </summary>
+    public static void WarningIcon(Func<string> tooltip)
     {
         using (ImRaii.PushColor(ImGuiCol.Text, UiPalette.Yellow))
             InlineIcon(FontAwesomeIcon.ExclamationTriangle);
@@ -48,7 +51,7 @@ internal static class UiIcons
 
         ImGui.BeginTooltip();
         ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25f);
-        ImGui.TextUnformatted(tooltip);
+        ImGui.TextUnformatted(tooltip());
         ImGui.PopTextWrapPos();
         ImGui.EndTooltip();
     }

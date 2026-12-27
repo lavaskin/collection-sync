@@ -44,7 +44,7 @@ internal sealed class ExternalListsPanel
     public bool IsPenumbraAvailable  => _collections.Count > 0 || _penumbra.IsAvailable;
     public bool IsGlamourerAvailable => _designs.Count > 0 || _glamourer.IsAvailable;
 
-    public IReadOnlyList<GlamourerDesignEntry> Designs => _designs;
+    public IReadOnlyList<Guid> DesignIds { get; private set; } = [];
 
     public void Refresh(bool force)
     {
@@ -61,7 +61,10 @@ internal sealed class ExternalListsPanel
             .OrderBy(m => m.Value, StringComparer.OrdinalIgnoreCase)
             .ToList();
         _designs = _glamourer.GetDesigns();
+        DesignIds = _designs.Select(d => d.Id).ToList();
         _switcherService.InvalidateDesignCache();
+        if (force)
+            _switcherService.RecheckLookalikes();
     }
 
     public bool DrawCollectionCombo(
@@ -117,12 +120,9 @@ internal sealed class ExternalListsPanel
     public bool DrawDesignCombo(string label, ref Guid selectedId, ref string selectedName)
     {
         var currentId = selectedId;
-        var found = _designs.FirstOrDefault(d => d.Id == currentId);
         var preview = currentId == Guid.Empty
             ? "Select Glamourer design..."
-            : found.Id != Guid.Empty
-                ? DesignDisplay(found)
-                : (string.IsNullOrEmpty(selectedName) ? currentId.ToString()[..8] : selectedName);
+            : DesignName(currentId, selectedName);
 
         var nextId = selectedId;
         var nextName = selectedName;
@@ -152,10 +152,14 @@ internal sealed class ExternalListsPanel
         return changed;
     }
 
-    public string DesignName(Guid id)
+    /// <summary>A design's name, or <paramref name="savedName"/> or its short ID when it's no longer in Glamourer.</summary>
+    public string DesignName(Guid id, string savedName = "")
     {
         var found = _designs.FirstOrDefault(d => d.Id == id);
-        return found.Id == Guid.Empty ? id.ToString()[..8] : DesignDisplay(found);
+        if (found.Id != Guid.Empty)
+            return DesignDisplay(found);
+
+        return string.IsNullOrEmpty(savedName) ? id.ToString()[..8] : savedName;
     }
 
     public bool DrawAddIgnoredModCombo(string label, SyncPairConfig pair)

@@ -30,8 +30,16 @@ public sealed record SwitcherRules(
         return null;
     }
 
-    /// <summary>The index of the first enabled race rule matching the clan and gender, or null.</summary>
-    public int? FindRaceRule(int? clan, int? gender)
+    /// <summary>
+    /// The collection used when no design rule matches: the first matching race rule's (with its index),
+    /// otherwise the fallback's, which is empty when none is set.
+    /// </summary>
+    public (int? RaceRuleIndex, Guid CollectionId) FindWithoutDesignRule(int? clan, int? gender)
+        => FindRaceRule(clan, gender) is { } index
+            ? (index, RaceRules[index].CollectionId)
+            : (null, FallbackCollectionId);
+
+    private int? FindRaceRule(int? clan, int? gender)
     {
         if (clan is null)
             return null;
