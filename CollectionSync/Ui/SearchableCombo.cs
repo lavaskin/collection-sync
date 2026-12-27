@@ -44,6 +44,8 @@ internal sealed class ExternalListsPanel
     public bool IsPenumbraAvailable  => _collections.Count > 0 || _penumbra.IsAvailable;
     public bool IsGlamourerAvailable => _designs.Count > 0 || _glamourer.IsAvailable;
 
+    public IReadOnlyList<GlamourerDesignEntry> Designs => _designs;
+
     public void Refresh(bool force)
     {
         if (!force && (DateTime.UtcNow - _lastRefreshUtc).TotalSeconds < 5)
@@ -148,6 +150,12 @@ internal sealed class ExternalListsPanel
         }
 
         return changed;
+    }
+
+    public string DesignName(Guid id)
+    {
+        var found = _designs.FirstOrDefault(d => d.Id == id);
+        return found.Id == Guid.Empty ? id.ToString()[..8] : DesignDisplay(found);
     }
 
     public bool DrawAddIgnoredModCombo(string label, SyncPairConfig pair)

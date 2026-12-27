@@ -68,6 +68,8 @@ Recommended settings:
 - Keep **Ignore Hair/Makeup in Design Match** checked so changing hairstyle, hair color, face paint, or lipstick doesn't break a design rule match.
 - Keep **Redraw Self on Switch** checked so collection changes show up immediately (redraws are automatically skipped while in GPose).
 
+A yellow warning beside a Design Rule means another Glamourer design looks the same but should use a different collection, so the Auto-Switcher can't tell them apart. Hover it to see which design, then change something small in one of them.
+
 ## Development
 
 ```sh

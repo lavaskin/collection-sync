@@ -1,3 +1,4 @@
+using CollectionSync.Core;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Components;
@@ -139,6 +140,8 @@ internal sealed class AutoSwitcherTab
         if (!ImGui.BeginTable("##DesignRulesTable", 5, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
             return false;
 
+        _switcherService.UpdateLookalikes(_lists.Designs);
+
         var orderColWidth = OrderColumnWidth();
         var delColWidth = UiIcons.IconButtonWidth(FontAwesomeIcon.Trash) + 4f;
 
@@ -170,7 +173,10 @@ internal sealed class AutoSwitcherTab
             DrawOrderButtons(i, _config.DesignRules.Count, ref swap);
 
             ImGui.TableNextColumn();
-            ImGui.SetNextItemWidth(-1);
+            var lookalikes = _switcherService.GetLookalikes(i);
+            ImGui.SetNextItemWidth(lookalikes is null
+                ? -1
+                : -(UiIcons.InlineIconWidth(FontAwesomeIcon.ExclamationTriangle) + ImGui.GetStyle().ItemInnerSpacing.X));
             var dId = rule.DesignId;
             var dName = rule.DesignName;
             if (_lists.DrawDesignCombo("##design", ref dId, ref dName))
@@ -178,6 +184,11 @@ internal sealed class AutoSwitcherTab
                 rule.DesignId = dId;
                 rule.DesignName = dName;
                 dirty = true;
+            }
+            if (lookalikes is not null)
+            {
+                ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                UiIcons.WarningIcon(LookalikeTooltip(lookalikes));
             }
 
             ImGui.TableNextColumn();
@@ -201,6 +212,21 @@ internal sealed class AutoSwitcherTab
         ImGui.EndTable();
         dirty |= ApplyRowMutation(_config.DesignRules, swap, removeIdx);
         return dirty;
+    }
+
+    private string LookalikeTooltip(RuleLookalikes lookalikes)
+    {
+        var names   = DesignLookalikes.JoinNames(lookalikes.DesignIds.Select(_lists.DesignName).ToList());
+        var applied = lookalikes.DesignIds.Count == 1 ? "either one" : "any of them";
+        var used    = lookalikes.EarlierRuleWins ? "a rule above this one" : "this rule";
+        var change  = lookalikes.MatchedByGear
+            ? "Change a piece of gear in one of them."
+            : "Change something small in one of them, like height or bust size.";
+
+        var tooltip = $"Looks the same as {names}, so applying {applied} uses {used}. {change}";
+        return _config.IgnoreHairAndMakeupInMatch
+            ? $"{tooltip}\n\nHair and makeup don't count, since they're ignored in design matches."
+            : tooltip;
     }
 
     private bool DrawRaceRulesTable()

@@ -19,6 +19,7 @@ Guidelines for Collection Sync's Dalamud ImGui interface (`CollectionSync/MainWi
 - Use Dalamud's built-in Font Awesome icons via `UiIcons` (`CollectionSync/Ui/UiIcons.cs`) and `ImGuiComponents` rather than ASCII stand-ins (`^`, `v`, `X`, `+`, `->`).
 - Keep self-explanatory text buttons (`Evaluate Now`, `Dry Run Preview`, `Customize`, `Clear Log`, `Ignore`) as plain text; use icons where they replace a symbol or add clear visual cue (`Plus`, `Sync`, `Redo`, `Trash`, `Times`, `ArrowUp`, `ArrowDown`, `ArrowRight`).
 - Every icon-only button must have a hover tooltip describing its action.
+- Warnings about one row's setting use `UiIcons.WarningIcon` beside that setting's control, which gives up the icon's width so both fit the column. The tooltip says what's wrong and how to fix it.
 - Destructive delete buttons (`UiIcons.TrashButton`) keep default ImGui button colors at rest and use the red hover/active tint from `UiPalette` (`DangerHover`, `DangerActive`). Non-destructive removals (such as un-ignoring a mod with `FontAwesomeIcon.Times`) keep default colors.
 
 ## Layout & Visual Grouping
@@ -38,5 +39,5 @@ Guidelines for Collection Sync's Dalamud ImGui interface (`CollectionSync/MainWi
 `CollectionSync.UiPreview` renders the real `MainWindow.cs` and `CollectionSync/Ui/` source files headlessly on Linux via [`lavaskin/dalamud-ui-preview`](https://github.com/lavaskin/dalamud-ui-preview) (cloned as a sibling directory by default, or pointed to via `DALAMUD_UI_PREVIEW_DIR` / `-p:DalamudUiPreviewDir=...`).
 
 - Run `dotnet run --project CollectionSync.UiPreview -- --out /tmp/csync-preview` after UI edits and verify exit code `0` (zero ImGui assertions).
-- Visually inspect the rendered PNGs across default width (`promo-sync`, `promo-switcher`), minimum `600x400` width (`sync-narrow`, `switcher-narrow`), empty/error states (`sync-empty`, `ipc-unavailable`), expanded custom rules (`sync-custom-rules`), and `activity-log`.
+- Visually inspect the rendered PNGs across default width (`promo-sync`, `promo-switcher`), minimum `600x400` width (`sync-narrow`, `switcher-narrow`), empty/error states (`sync-empty`, `ipc-unavailable`), expanded custom rules (`sync-custom-rules`), warned design rules (`switcher-lookalikes`, `switcher-lookalikes-narrow`), and `activity-log`.
 - Regenerate `docs/images/collection-sync.png` and `docs/images/auto-switcher.png` from `promo-sync` and `promo-switcher` when visible UI changes affect the README screenshots.

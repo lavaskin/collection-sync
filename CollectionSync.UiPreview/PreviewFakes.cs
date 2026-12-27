@@ -88,12 +88,22 @@ public sealed class CollectionSyncService
 
 public sealed class CollectionSwitcherService
 {
-    public CollectionSwitcherService(SwitcherStatus? lastStatus = null)
+    private readonly Dictionary<int, RuleLookalikes> _lookalikes;
+
+    public CollectionSwitcherService(SwitcherStatus? lastStatus = null, Dictionary<int, RuleLookalikes>? lookalikes = null)
     {
+        _lookalikes = lookalikes ?? [];
         LastStatus = lastStatus ?? new SwitcherStatus(null, null, "Not evaluated yet", "Unknown");
     }
 
     public SwitcherStatus LastStatus { get; }
+
+    public void UpdateLookalikes(IReadOnlyList<GlamourerDesignEntry> designs)
+    {
+    }
+
+    public RuleLookalikes? GetLookalikes(int designRuleIndex)
+        => _lookalikes.GetValueOrDefault(designRuleIndex);
 
     public void InvalidateDesignCache()
     {

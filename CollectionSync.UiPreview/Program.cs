@@ -12,6 +12,9 @@ var colRaid   = Guid.Parse("a1000000-0000-0000-0000-000000000005");
 var desRaid   = Guid.Parse("b2000000-0000-0000-0000-000000000001");
 var desCasual = Guid.Parse("b2000000-0000-0000-0000-000000000002");
 var desAuRa   = Guid.Parse("b2000000-0000-0000-0000-000000000003");
+var desLight  = Guid.Parse("b2000000-0000-0000-0000-000000000004");
+var desBird   = Guid.Parse("b2000000-0000-0000-0000-000000000005");
+var desBeach  = Guid.Parse("b2000000-0000-0000-0000-000000000006");
 
 Dictionary<Guid, string> SampleCollections() => new()
 {
@@ -36,6 +39,9 @@ List<GlamourerDesignEntry> SampleDesigns() =>
     new(desRaid,   "Sage Raid",     "Raiding / Sage Raid"),
     new(desCasual, "Limsa Hoodie",  "Casual / Limsa Hoodie"),
     new(desAuRa,   "Kugane Autumn", "Alts / Kugane Autumn"),
+    new(desLight,  "Au Ra - Light", "R/Au Ra - Light"),
+    new(desBird,   "Bird - Light",  "R/Bird - Light"),
+    new(desBeach,  "Beach - Light", "R/Beach - Light"),
 ];
 
 SyncReport SampleSyncReport() => new(
@@ -152,6 +158,26 @@ Configuration PopulatedConfig() => new()
     ],
 };
 
+Configuration LookalikeConfig()
+{
+    var config = PopulatedConfig();
+    config.DesignRules.Insert(0, new DesignCollectionRule
+    {
+        Enabled        = true,
+        DesignId       = desBird,
+        DesignName     = "Bird - Light",
+        CollectionId   = colViera,
+        CollectionName = "Viera Variant",
+    });
+    return config;
+}
+
+Dictionary<int, RuleLookalikes> SampleLookalikes() => new()
+{
+    [0] = new([desLight], EarlierRuleWins: false, MatchedByGear: false),
+    [2] = new([desLight, desBird, desBeach, desAuRa, desRaid], EarlierRuleWins: true, MatchedByGear: true),
+};
+
 Configuration CustomRulesConfig() => new()
 {
     SyncPairs =
@@ -178,7 +204,8 @@ MainWindow CreateMainWindow(
     bool glamourerAvailable = true,
     SyncReport? report = null,
     SwitcherStatus? switcherStatus = null,
-    ActivityLog? log = null)
+    ActivityLog? log = null,
+    Dictionary<int, RuleLookalikes>? lookalikes = null)
 {
     var penumbra = new PenumbraBridge(
         penumbraAvailable,
@@ -189,7 +216,8 @@ MainWindow CreateMainWindow(
         glamourerAvailable ? SampleDesigns() : []);
     var syncService = new CollectionSyncService(report);
     var switcherService = new CollectionSwitcherService(
-        switcherStatus ?? new SwitcherStatus(7, 1, "Design 'Raiding / Sage Raid'", "Raid Minimal"));
+        switcherStatus ?? new SwitcherStatus(7, 1, "Design 'Raiding / Sage Raid'", "Raid Minimal"),
+        lookalikes);
     var window = new MainWindow(
         config,
         static () => { },
@@ -269,6 +297,40 @@ var runner = new SceneRunner()
         },
         group: "Auto-Switcher",
         notes: "Minimum 600px width stress test on Auto-Switcher tab")
+    .AddWindow(
+        "switcher-lookalikes",
+        () => CreateMainWindow(LookalikeConfig(), lookalikes: SampleLookalikes()),
+        new CaptureOptions
+        {
+            Width = 840,
+            Height = 520,
+            Frames = 12,
+            OnFrame = static (frame, input) =>
+            {
+                if (frame == 2) input.MouseDown(185, 86);
+                else if (frame == 4) input.MouseUp();
+                else if (frame == 6) input.MoveMouse(503, 294);
+            },
+        },
+        group: "Auto-Switcher",
+        notes: "Warned design rules, with the tooltip for one lookalike")
+    .AddWindow(
+        "switcher-lookalikes-narrow",
+        () => CreateMainWindow(LookalikeConfig(), lookalikes: SampleLookalikes()),
+        new CaptureOptions
+        {
+            Width = 600,
+            Height = 400,
+            Frames = 12,
+            OnFrame = static (frame, input) =>
+            {
+                if (frame == 2) input.MouseDown(185, 86);
+                else if (frame == 4) input.MouseUp();
+                else if (frame == 6) input.MoveMouse(360, 337);
+            },
+        },
+        group: "Auto-Switcher",
+        notes: "Warned design rules at the minimum 600x400, with the tooltip for more than three lookalikes")
     .AddWindow(
         "activity-log",
         () => CreateMainWindow(PopulatedConfig()),

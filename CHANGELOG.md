@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A warning on a design rule when another Glamourer design looks the same but should use a different collection.
+
+### Fixed
+
+- Fixed design rules for outfit-only designs matching almost any character instead of only when that outfit is worn.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

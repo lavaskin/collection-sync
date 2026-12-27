@@ -7,7 +7,7 @@ A Dalamud plugin (FINAL FANTASY XIV) for Penumbra and Glamourer users that keeps
 | Project | What |
 | --- | --- |
 | `CollectionSync` | The plugin, on `Dalamud.NET.Sdk` (Dalamud API 15). Bridges Dalamud, Penumbra, and Glamourer IPC (`PenumbraBridge`, `GlamourerBridge`), runs the live services (`CollectionSyncService`, `CollectionSwitcherService`), stores settings (`Configuration`), and draws the ImGui UI (`MainWindow`, `Ui/`). |
-| `CollectionSync.Core` | Everything that doesn't need the game (`net10.0`). **No Dalamud, Lumina, or FFXIVClientStructs references**, so it can be unit tested. Logic goes here whenever it can (`RemapRule`, `CompiledRemapRule`, `OptionRemapper`, `SyncGraph`, `SyncPlanner`). |
+| `CollectionSync.Core` | Everything that doesn't need the game (`net10.0`). **No Dalamud, Lumina, or FFXIVClientStructs references**, so it can be unit tested. Logic goes here whenever it can (`RemapRule`, `CompiledRemapRule`, `OptionRemapper`, `SyncGraph`, `SyncPlanner`, `SwitcherRules`, `DesignLook`, `DesignLookalikes`). |
 | `CollectionSync.Core.Tests` | xUnit tests for `Core`. |
 | `CollectionSync.UiPreview` | Standalone headless UI preview runner on [`dalamud-ui-preview`](https://github.com/lavaskin/dalamud-ui-preview) (Linux only, excluded from `CollectionSync.slnx` so regular builds and CI don't require it). Compiles `MainWindow.cs`, `Ui/`, `Configuration.cs`, and `ActivityLog.cs` unmodified against in-memory fakes. |
 
