@@ -2,8 +2,6 @@ using CollectionSync.Core;
 
 namespace CollectionSync;
 
-public readonly record struct GlamourerDesignEntry(Guid Id, string DisplayName, string FullPath);
-
 public sealed record SyncModDetail(string ModDir, string Summary);
 
 public sealed record SyncReport(
@@ -48,18 +46,18 @@ public sealed class PenumbraBridge
 
 public sealed class GlamourerBridge
 {
-    private readonly List<GlamourerDesignEntry> _designs;
+    private readonly DesignList _designs;
 
     public GlamourerBridge(bool isAvailable, List<GlamourerDesignEntry>? designs = null)
     {
         IsAvailable = isAvailable;
-        _designs = designs ?? [];
+        _designs = new DesignList(designs ?? []);
     }
 
     public bool IsAvailable { get; }
 
-    public List<GlamourerDesignEntry> GetDesigns()
-        => [.. _designs];
+    public DesignList GetDesigns()
+        => _designs;
 }
 
 public sealed class CollectionSyncService
@@ -88,12 +86,22 @@ public sealed class CollectionSyncService
 
 public sealed class CollectionSwitcherService
 {
-    public CollectionSwitcherService(SwitcherStatus? lastStatus = null)
+    private readonly Dictionary<int, RuleLookalikes> _lookalikes;
+
+    public CollectionSwitcherService(SwitcherStatus? lastStatus = null, Dictionary<int, RuleLookalikes>? lookalikes = null)
     {
+        _lookalikes = lookalikes ?? [];
         LastStatus = lastStatus ?? new SwitcherStatus(null, null, "Not evaluated yet", "Unknown");
     }
 
     public SwitcherStatus LastStatus { get; }
+
+    public IReadOnlyDictionary<int, RuleLookalikes> UpdateLookalikes(IReadOnlyList<Guid> designIds)
+        => _lookalikes;
+
+    public void RecheckLookalikes()
+    {
+    }
 
     public void InvalidateDesignCache()
     {

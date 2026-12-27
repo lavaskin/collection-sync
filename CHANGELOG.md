@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- A warning on a design rule when another Glamourer design looks the same but should use a different collection.
+
+### Changed
+
+- Glamourer designs now show their display name instead of their folder path, with the path added only when two designs share the same name.
+
+### Fixed
+
+- Fixed design rules for outfit-only designs matching almost any character instead of only when that outfit is worn.
+- Fixed the "Evaluate Now" button going off the edge of a narrow window.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed
@@ -45,7 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-switches Penumbra collections based on your active Glamourer design or character race.
 - Adds `/csync` (and `/collectionsync`) to open the window, `/csync sync` to sync enabled pairs, and `/csync check` to evaluate switching rules.
 
-[Unreleased]: https://github.com/lavaskin/collection-sync/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/lavaskin/collection-sync/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/lavaskin/collection-sync/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/lavaskin/collection-sync/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/lavaskin/collection-sync/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lavaskin/collection-sync/compare/v0.1.0...v0.2.0

@@ -1,5 +1,5 @@
+using CollectionSync.Core;
 using Dalamud.Plugin.Services;
-using Newtonsoft.Json.Linq;
 using Penumbra.Api.Enums;
 
 namespace CollectionSync;
@@ -12,25 +12,6 @@ public sealed record SwitcherStatus(
 
 public sealed class CollectionSwitcherService : IDisposable
 {
-    private static readonly HashSet<string> AlwaysIgnoredCustomizeKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Wetness",
-        "Race", // Implied by Clan; Glamourer stores Apply=true on Clan, not Race.
-    };
-
-    private static readonly HashSet<string> HairAndMakeupKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Hairstyle",
-        "Highlights",
-        "HairColor",
-        "HighlightsColor",
-        "FacePaint",
-        "FacePaintReversed",
-        "FacePaintColor",
-        "Lipstick",
-        "LipColor",
-    };
-
     private readonly Configuration   _config;
     private readonly PenumbraBridge  _penumbra;
     private readonly GlamourerBridge _glamourer;
@@ -40,7 +21,8 @@ public sealed class CollectionSwitcherService : IDisposable
     private readonly IPluginLog      _log;
     private readonly ActivityLog     _activity;
 
-    private readonly Dictionary<Guid, (DateTime FetchedUtc, JObject? Data)> _designCache = [];
+    private readonly DesignLookalikeScanner _lookalikes;
+    private readonly Dictionary<Guid, (DateTime FetchedUtc, DesignLook? Look)> _designCache = [];
     private DateTime? _evaluateAtUtc;
     private int _pendingRedrawFrames;
 
@@ -64,6 +46,7 @@ public sealed class CollectionSwitcherService : IDisposable
         _framework   = framework;
         _log         = log;
         _activity    = activity;
+        _lookalikes  = new DesignLookalikeScanner(ReadDesign, TimeProvider.System);
 
         _glamourer.OnActorStateChanged += OnGlamourerStateChanged;
         _clientState.Login             += OnLogin;
@@ -76,6 +59,17 @@ public sealed class CollectionSwitcherService : IDisposable
 
     public void InvalidateDesignCache()
         => _designCache.Clear();
+
+    /// <summary>
+    /// The design rules' lookalikes by rule index. Call it each frame they're shown: checking every design
+    /// is spread over the calls.
+    /// </summary>
+    public IReadOnlyDictionary<int, RuleLookalikes> UpdateLookalikes(IReadOnlyList<Guid> designIds)
+        => _lookalikes.Update(CurrentRules(), designIds, LastStatus.CurrentClan, LastStatus.CurrentGender);
+
+    /// <summary>Checks for lookalikes again now, rather than when the last check is too old.</summary>
+    public void RecheckLookalikes()
+        => _lookalikes.RequestReread();
 
     public void ScheduleEvaluation(int delayMs = 200)
     {
@@ -133,9 +127,10 @@ public sealed class CollectionSwitcherService : IDisposable
         if (state is null)
             return;
 
-        var customize = state["Customize"] as JObject;
-        int? clan   = customize?["Clan"]?["Value"]?.Value<int>();
-        int? gender = customize?["Gender"]?["Value"]?.Value<int>();
+        var look   = DesignLookReader.FromState(state);
+        var clan   = look.Clan;
+        var gender = look.Gender;
+        var rules  = CurrentRules();
 
         var currentAssigned = _penumbra.GetAssignedCollection(ApiCollectionType.Yourself);
         var currentName     = currentAssigned?.Name ?? "(None)";
@@ -145,52 +140,29 @@ public sealed class CollectionSwitcherService : IDisposable
         string matchedDescription = "No matching rule";
 
         // 1. Check Design Rules first (highest priority, top-to-bottom).
-        foreach (var rule in _config.DesignRules)
+        if (rules.FindDesignRule(look, GetCachedDesign) is { } designRuleIndex)
         {
-            if (!rule.Enabled || rule.DesignId == Guid.Empty || rule.CollectionId == Guid.Empty)
-                continue;
-
-            var designObj = GetCachedDesign(rule.DesignId);
-            if (designObj is null)
-                continue;
-
-            if (DesignMatchesState(designObj, state, _config.IgnoreHairAndMakeupInMatch))
-            {
-                targetCollectionId   = rule.CollectionId;
-                targetCollectionName = rule.CollectionName;
-                matchedDescription   = $"Design: {rule.DesignName}";
-                break;
-            }
+            var rule = _config.DesignRules[designRuleIndex];
+            targetCollectionId   = rule.CollectionId;
+            targetCollectionName = rule.CollectionName;
+            matchedDescription   = $"Design: {_glamourer.GetDesigns().Label(rule.DesignId, rule.DesignName)}";
         }
-
-        // 2. Check Race / Subrace Rules if no Design Rule matched.
-        if (targetCollectionId == Guid.Empty && clan.HasValue)
+        // 2. Then Race / Subrace Rules, and last the optional Fallback Collection.
+        else
         {
-            foreach (var rule in _config.RaceRules)
+            (var raceRuleIndex, targetCollectionId) = rules.FindWithoutDesignRule(clan, gender);
+            if (raceRuleIndex is { } index)
             {
-                if (!rule.Enabled || rule.CollectionId == Guid.Empty)
-                    continue;
-
-                if (!rule.RaceTarget.MatchesClan(clan.Value))
-                    continue;
-
-                if (!GenderMatches(rule.Gender, gender))
-                    continue;
-
-                targetCollectionId   = rule.CollectionId;
+                var rule = _config.RaceRules[index];
                 targetCollectionName = rule.CollectionName;
                 matchedDescription   = $"Race: {rule.RaceTarget.DisplayName().Trim()}" +
                     (rule.Gender is GenderFilter.Any ? string.Empty : $" ({rule.Gender})");
-                break;
             }
-        }
-
-        // 3. Optional Fallback Collection.
-        if (targetCollectionId == Guid.Empty && _config.FallbackCollectionId != Guid.Empty)
-        {
-            targetCollectionId   = _config.FallbackCollectionId;
-            targetCollectionName = _config.FallbackCollectionName;
-            matchedDescription   = "Fallback collection";
+            else if (targetCollectionId != Guid.Empty)
+            {
+                targetCollectionName = _config.FallbackCollectionName;
+                matchedDescription   = "Fallback collection";
+            }
         }
 
         if (targetCollectionId == Guid.Empty)
@@ -239,88 +211,26 @@ public sealed class CollectionSwitcherService : IDisposable
         }
     }
 
-    private JObject? GetCachedDesign(Guid designId)
+    private SwitcherRules CurrentRules()
+        => new(
+            _config.DesignRules.Select(r => new DesignRule(r.Enabled, r.DesignId, r.CollectionId)).ToList(),
+            _config.RaceRules.Select(r => new RaceRule(r.Enabled, r.RaceTarget, r.Gender, r.CollectionId)).ToList(),
+            _config.FallbackCollectionId,
+            _config.IgnoreHairAndMakeupInMatch);
+
+    private DesignLook? GetCachedDesign(Guid designId)
     {
         var now = DateTime.UtcNow;
         if (_designCache.TryGetValue(designId, out var cached) && (now - cached.FetchedUtc).TotalSeconds < 30)
-            return cached.Data;
+            return cached.Look;
 
-        var data = _glamourer.GetDesignJObject(designId);
-        _designCache[designId] = (now, data);
-        return data;
+        var look = ReadDesign(designId);
+        _designCache[designId] = (now, look);
+        return look;
     }
 
-    private static bool GenderMatches(GenderFilter filter, int? genderVal)
-        => filter switch
-        {
-            GenderFilter.Any    => true,
-            GenderFilter.Male   => genderVal == 0,
-            GenderFilter.Female => genderVal == 1,
-            _                   => true,
-        };
-
-    private static bool DesignMatchesState(JObject design, JObject state, bool ignoreHairAndMakeup)
-    {
-        var designCustomize = design["Customize"] as JObject;
-        var stateCustomize  = state["Customize"] as JObject;
-
-        var checkedCustomize = 0;
-        if (designCustomize is not null && stateCustomize is not null)
-        {
-            foreach (var prop in designCustomize.Properties())
-            {
-                if (AlwaysIgnoredCustomizeKeys.Contains(prop.Name))
-                    continue;
-                if (ignoreHairAndMakeup && HairAndMakeupKeys.Contains(prop.Name))
-                    continue;
-
-                if (prop.Value is not JObject fieldObj)
-                    continue;
-
-                if (fieldObj["Apply"]?.Value<bool>() != true)
-                    continue;
-
-                var expected = fieldObj["Value"];
-                var actual   = (stateCustomize[prop.Name] as JObject)?["Value"];
-                if (expected is null || actual is null)
-                    return false;
-
-                checkedCustomize++;
-                if (!JToken.DeepEquals(expected, actual))
-                    return false;
-            }
-        }
-
-        if (checkedCustomize > 0)
-            return true;
-
-        // If the design had no applied Customize fields at all (e.g. an outfit-only design),
-        // fall back to checking applied Equipment item IDs.
-        var designEquip = design["Equipment"] as JObject;
-        var stateEquip  = state["Equipment"] as JObject;
-        var checkedEquip = 0;
-        if (designEquip is not null && stateEquip is not null)
-        {
-            foreach (var prop in designEquip.Properties())
-            {
-                if (prop.Value is not JObject slotObj)
-                    continue;
-                if (slotObj["Apply"]?.Value<bool>() != true)
-                    continue;
-
-                var expectedId = slotObj["ItemId"];
-                var actualId   = (stateEquip[prop.Name] as JObject)?["ItemId"];
-                if (expectedId is null || actualId is null)
-                    return false;
-
-                checkedEquip++;
-                if (!JToken.DeepEquals(expectedId, actualId))
-                    return false;
-            }
-        }
-
-        return checkedEquip > 0;
-    }
+    private DesignLook? ReadDesign(Guid designId)
+        => _glamourer.GetDesignJObject(designId) is { } design ? DesignLookReader.FromDesign(design) : null;
 
     public void Dispose()
     {
