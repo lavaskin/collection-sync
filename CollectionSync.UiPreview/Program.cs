@@ -234,6 +234,37 @@ MainWindow CreateMainWindow(
     return window;
 }
 
+MainWindow CreateDuplicateNamesWindow()
+{
+    var config = PopulatedConfig();
+    config.DesignRules.Add(new DesignCollectionRule
+    {
+        Enabled        = true,
+        DesignId       = desDup1,
+        DesignName     = "Casual",
+        CollectionId   = colMed,
+        CollectionName = "Casual (Miqo'te Medium)",
+    });
+    config.DesignRules.Add(new DesignCollectionRule
+    {
+        Enabled        = true,
+        DesignId       = desDup2,
+        DesignName     = "Casual",
+        CollectionId   = colAuRa,
+        CollectionName = "Au Ra Variant",
+    });
+    List<GlamourerDesignEntry> designs =
+    [
+        .. SampleDesigns(),
+        new(desDup1, "Casual", "Main / Casual"),
+        new(desDup2, "Casual", "Alts / Casual"),
+    ];
+    return CreateMainWindow(
+        config,
+        switcherStatus: new SwitcherStatus(7, 1, "Design: Casual (Main / Casual)", "Casual (Miqo'te Medium)"),
+        designs: designs);
+}
+
 var runner = new SceneRunner()
     .AddWindow(
         "promo-sync",
@@ -347,40 +378,14 @@ var runner = new SceneRunner()
             {
                 if (frame == 2) input.MouseDown(185, 86);
                 else if (frame == 4) input.MouseUp();
-                else if (frame == 6) input.MoveMouse(360, 337);
+                else if (frame == 6) input.MoveMouse(360, 359);
             },
         },
         group: "Auto-Switcher",
         notes: "Warned design rules at the minimum 600x400, with the tooltip for more than three lookalikes")
     .AddWindow(
         "switcher-duplicate-names",
-        () =>
-        {
-            var config = PopulatedConfig();
-            config.DesignRules.Add(new DesignCollectionRule
-            {
-                Enabled        = true,
-                DesignId       = desDup1,
-                DesignName     = "Casual",
-                CollectionId   = colMed,
-                CollectionName = "Casual (Miqo'te Medium)",
-            });
-            config.DesignRules.Add(new DesignCollectionRule
-            {
-                Enabled        = true,
-                DesignId       = desDup2,
-                DesignName     = "Casual",
-                CollectionId   = colAuRa,
-                CollectionName = "Au Ra Variant",
-            });
-            List<GlamourerDesignEntry> designs =
-            [
-                .. SampleDesigns(),
-                new(desDup1, "Casual", "Main / Casual"),
-                new(desDup2, "Casual", "Alts / Casual"),
-            ];
-            return CreateMainWindow(config, designs: designs);
-        },
+        CreateDuplicateNamesWindow,
         new CaptureOptions
         {
             Width = 840,
@@ -394,6 +399,22 @@ var runner = new SceneRunner()
         },
         group: "Auto-Switcher",
         notes: "Unique display names alongside duplicate display names disambiguated with location")
+    .AddWindow(
+        "switcher-duplicate-names-narrow",
+        CreateDuplicateNamesWindow,
+        new CaptureOptions
+        {
+            Width = 600,
+            Height = 400,
+            Frames = 8,
+            OnFrame = static (frame, input) =>
+            {
+                if (frame == 2) input.MouseDown(185, 86);
+                else if (frame == 4) input.MouseUp();
+            },
+        },
+        group: "Auto-Switcher",
+        notes: "Duplicate display names and a wrapped status line at the minimum 600x400")
     .AddWindow(
         "activity-log",
         () => CreateMainWindow(PopulatedConfig()),

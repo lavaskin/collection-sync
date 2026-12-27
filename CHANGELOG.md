@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed design rules for outfit-only designs matching almost any character instead of only when that outfit is worn.
+- Fixed the "Evaluate Now" button going off the edge of a narrow window.
 
 ## [0.3.1] - 2026-12-23
 

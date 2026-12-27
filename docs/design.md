@@ -5,7 +5,7 @@ Guidelines for Collection Sync's Dalamud ImGui interface (`CollectionSync/MainWi
 ## Window & Tabs
 
 - **Tab order:** `Collection Sync`, `Auto-Switcher`, `Activity Log`. The plugin's namesake feature opens first, and tab titles stay concise without parenthetical subtitles when the tab contents make the scope clear.
-- **Responsive width:** The window supports resizing down to `600x400`. Avoid packing unrelated controls onto a single fixed-width horizontal line that overflows near minimum width; prefer multi-band cards or stretched columns that scale cleanly with `ImGuiHelpers.GlobalScale`.
+- **Responsive width:** The window supports resizing down to `600x400`. Avoid packing unrelated controls onto a single fixed-width horizontal line that overflows near minimum width; prefer multi-band cards or stretched columns that scale cleanly with `ImGuiHelpers.GlobalScale`. When a button shares a row with text of any length (such as the `Auto-Switcher` status), align the button to the right edge and wrap the text before it, so the button is never pushed out of view.
 
 ## Button Sizing
 
@@ -39,5 +39,5 @@ Guidelines for Collection Sync's Dalamud ImGui interface (`CollectionSync/MainWi
 `CollectionSync.UiPreview` renders the real `MainWindow.cs` and `CollectionSync/Ui/` source files headlessly on Linux via [`lavaskin/dalamud-ui-preview`](https://github.com/lavaskin/dalamud-ui-preview) (cloned as a sibling directory by default, or pointed to via `DALAMUD_UI_PREVIEW_DIR` / `-p:DalamudUiPreviewDir=...`).
 
 - Run `dotnet run --project CollectionSync.UiPreview -- --out /tmp/csync-preview` after UI edits and verify exit code `0` (zero ImGui assertions).
-- Visually inspect the rendered PNGs across default width (`promo-sync`, `promo-switcher`), minimum `600x400` width (`sync-narrow`, `switcher-narrow`), empty/error states (`sync-empty`, `ipc-unavailable`), expanded custom rules (`sync-custom-rules`), warned design rules (`switcher-lookalikes`, `switcher-lookalikes-caught`, `switcher-lookalikes-narrow`), and `activity-log`.
+- Visually inspect the rendered PNGs across default width (`promo-sync`, `promo-switcher`), minimum `600x400` width (`sync-narrow`, `switcher-narrow`), empty/error states (`sync-empty`, `ipc-unavailable`), expanded custom rules (`sync-custom-rules`), warned design rules (`switcher-lookalikes`, `switcher-lookalikes-caught`, `switcher-lookalikes-narrow`), designs that share a name (`switcher-duplicate-names`, `switcher-duplicate-names-narrow`), and `activity-log`.
 - Regenerate `docs/images/collection-sync.png` and `docs/images/auto-switcher.png` from `promo-sync` and `promo-switcher` when visible UI changes affect the README screenshots.
