@@ -27,17 +27,7 @@ internal sealed class AutoSwitcherTab
     public void Draw()
     {
         ImGui.Spacing();
-        var status = _switcherService.LastStatus;
-        var raceText = status.CurrentClan.HasValue
-            ? $"{RaceMatchExtensions.ClanDisplayName(status.CurrentClan.Value)} ({(status.CurrentGender == 0 ? "Male" : "Female")})"
-            : "Unknown";
-
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(UiPalette.Muted, $"Detected: {raceText}   |   Matched: {status.MatchedRuleDescription}   |   Your Character: {status.ActiveCollectionName}");
-        ImGui.SameLine();
-        if (ImGui.Button("Evaluate Now"))
-            _switcherService.EvaluateAndSwitch(forceLog: true);
-
+        DrawStatusRow();
         ImGui.Spacing();
 
         var dirty = false;
@@ -126,6 +116,28 @@ internal sealed class AutoSwitcherTab
 
         if (dirty)
             _saveConfig();
+    }
+
+    private void DrawStatusRow()
+    {
+        const string evaluateLabel = "Evaluate Now";
+
+        var status = _switcherService.LastStatus;
+        var raceText = status.CurrentClan.HasValue
+            ? $"{RaceMatchExtensions.ClanDisplayName(status.CurrentClan.Value)} ({(status.CurrentGender == 0 ? "Male" : "Female")})"
+            : "Unknown";
+
+        var style = ImGui.GetStyle();
+        var buttonWidth = ImGui.CalcTextSize(evaluateLabel).X + (style.FramePadding.X * 2f);
+        var buttonX = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - buttonWidth;
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.PushTextWrapPos(buttonX - style.ItemSpacing.X);
+        ImGui.TextColored(UiPalette.Muted, $"Detected: {raceText}   |   Matched: {status.MatchedRuleDescription}   |   Your Character: {status.ActiveCollectionName}");
+        ImGui.PopTextWrapPos();
+        ImGui.SameLine(buttonX);
+        if (ImGui.Button(evaluateLabel))
+            _switcherService.EvaluateAndSwitch(forceLog: true);
     }
 
     private bool DrawDesignRulesTable()

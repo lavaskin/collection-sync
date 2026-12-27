@@ -1,3 +1,4 @@
+using CollectionSync.Core;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Glamourer.Api.Enums;
@@ -5,8 +6,6 @@ using Glamourer.Api.IpcSubscribers;
 using Newtonsoft.Json.Linq;
 
 namespace CollectionSync;
-
-public readonly record struct GlamourerDesignEntry(Guid Id, string DisplayName, string FullPath);
 
 public sealed class GlamourerBridge : IDisposable
 {
@@ -51,21 +50,18 @@ public sealed class GlamourerBridge : IDisposable
         }
     }
 
-    public List<GlamourerDesignEntry> GetDesigns()
+    public DesignList GetDesigns()
     {
         try
         {
             var raw = _getDesignListExtended.Invoke();
-            return raw
-                .Select(kvp => new GlamourerDesignEntry(kvp.Key, kvp.Value.DisplayName, kvp.Value.FullPath))
-                .OrderBy(d => d.FullPath, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            return new DesignList(raw
+                .Select(kvp => new GlamourerDesignEntry(kvp.Key, kvp.Value.DisplayName, kvp.Value.FullPath)));
         }
         catch (Exception ex)
         {
             _log.Debug($"Glamourer GetDesignListExtended failed: {ex.Message}");
-            return [];
+            return DesignList.Empty;
         }
     }
 
