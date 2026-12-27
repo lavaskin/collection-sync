@@ -50,18 +50,18 @@ public sealed class GlamourerBridge : IDisposable
         }
     }
 
-    public List<GlamourerDesignEntry> GetDesigns()
+    public DesignList GetDesigns()
     {
         try
         {
             var raw = _getDesignListExtended.Invoke();
-            return DesignNames.Sort(raw
+            return new DesignList(raw
                 .Select(kvp => new GlamourerDesignEntry(kvp.Key, kvp.Value.DisplayName, kvp.Value.FullPath)));
         }
         catch (Exception ex)
         {
             _log.Debug($"Glamourer GetDesignListExtended failed: {ex.Message}");
-            return [];
+            return DesignList.Empty;
         }
     }
 

@@ -25,8 +25,7 @@ internal sealed class ExternalListsPanel
     private readonly CollectionSwitcherService _switcherService;
 
     private List<(Guid Id, string Name)>    _collections      = [];
-    private List<GlamourerDesignEntry>      _designs          = [];
-    private Dictionary<Guid, string>        _designLabels     = [];
+    private DesignList                      _designs          = DesignList.Empty;
     private List<(string Dir, string Name)> _mods             = [];
     private DateTime                        _lastRefreshUtc   = DateTime.MinValue;
     private string                          _collectionSearch = string.Empty;
@@ -44,9 +43,9 @@ internal sealed class ExternalListsPanel
     }
 
     public bool IsPenumbraAvailable  => _collections.Count > 0 || _penumbra.IsAvailable;
-    public bool IsGlamourerAvailable => _designs.Count > 0 || _glamourer.IsAvailable;
+    public bool IsGlamourerAvailable => _designs.Designs.Count > 0 || _glamourer.IsAvailable;
 
-    public IReadOnlyList<Guid> DesignIds { get; private set; } = [];
+    public IReadOnlyList<Guid> DesignIds => _designs.Ids;
 
     public void Refresh(bool force)
     {
@@ -62,9 +61,7 @@ internal sealed class ExternalListsPanel
             .Select(kvp => (kvp.Key, kvp.Value))
             .OrderBy(m => m.Value, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        _designs = DesignNames.Sort(_glamourer.GetDesigns());
-        _designLabels = DesignNames.BuildLabels(_designs);
-        DesignIds = _designs.Select(d => d.Id).ToList();
+        _designs = _glamourer.GetDesigns();
         _switcherService.InvalidateDesignCache();
         if (force)
             _switcherService.RecheckLookalikes();
@@ -135,15 +132,15 @@ internal sealed class ExternalListsPanel
             "##desFilter",
             "Filter designs...",
             ref _designSearch,
-            _designs,
-            DesignLabel,
+            _designs.Designs,
+            d => _designs.Label(d.Id),
             static d => d.Id.ToString(),
             d => d.Id == currentId,
-            (d, q) => DesignNames.MatchesFilter(d, DesignLabel(d), q),
+            _designs.Matches,
             d =>
             {
                 nextId = d.Id;
-                nextName = DesignNames.BaseName(d);
+                nextName = d.Name;
             });
 
         if (changed)
@@ -155,9 +152,9 @@ internal sealed class ExternalListsPanel
         return changed;
     }
 
-    /// <summary>A design's name, or <paramref name="savedName"/> or its short ID when it's no longer in Glamourer.</summary>
+    /// <inheritdoc cref="DesignList.Label"/>
     public string DesignName(Guid id, string savedName = "")
-        => DesignNames.Resolve(_designLabels, id, savedName);
+        => _designs.Label(id, savedName);
 
     public bool DrawAddIgnoredModCombo(string label, SyncPairConfig pair)
     {
@@ -276,7 +273,4 @@ internal sealed class ExternalListsPanel
         }
         return clicked;
     }
-
-    private string DesignLabel(GlamourerDesignEntry d)
-        => _designLabels.TryGetValue(d.Id, out var label) ? label : DesignNames.BaseName(d);
 }

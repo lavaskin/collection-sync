@@ -145,8 +145,7 @@ public sealed class CollectionSwitcherService : IDisposable
             var rule = _config.DesignRules[designRuleIndex];
             targetCollectionId   = rule.CollectionId;
             targetCollectionName = rule.CollectionName;
-            var designName       = DesignNames.Resolve(_glamourer.GetDesigns(), rule.DesignId, rule.DesignName);
-            matchedDescription   = $"Design: {designName}";
+            matchedDescription   = $"Design: {_glamourer.GetDesigns().Label(rule.DesignId, rule.DesignName)}";
         }
         // 2. Then Race / Subrace Rules, and last the optional Fallback Collection.
         else

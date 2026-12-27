@@ -46,18 +46,18 @@ public sealed class PenumbraBridge
 
 public sealed class GlamourerBridge
 {
-    private readonly List<GlamourerDesignEntry> _designs;
+    private readonly DesignList _designs;
 
     public GlamourerBridge(bool isAvailable, List<GlamourerDesignEntry>? designs = null)
     {
         IsAvailable = isAvailable;
-        _designs = designs ?? [];
+        _designs = new DesignList(designs ?? []);
     }
 
     public bool IsAvailable { get; }
 
-    public List<GlamourerDesignEntry> GetDesigns()
-        => [.. _designs];
+    public DesignList GetDesigns()
+        => _designs;
 }
 
 public sealed class CollectionSyncService
